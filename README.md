@@ -7,6 +7,16 @@
 而是参考原仓库的 `1.18.2` 分支，用 1.12.2 的 API 和 Mixin 原生重新实现了模组的各项功能。
 本项目基于 [CleanroomMC/ForgeDevEnv](https://github.com/CleanroomMC/ForgeDevEnv) 模板。
 
+## 项目结构
+
+同一分支里有两个独立的 Gradle 构建，共用 `common/` 中的代码：
+
+| 目录 | 内容 |
+|---|---|
+| `common/` | 两个版本共用的源码与资源（必须兼容 Java 8），不单独构建 |
+| `forge/` | 普通 Forge 1.12.2 版（Java 8 + LWJGL2，ForgeDevEnv 模板，依赖 MixinBooter），把 `common/` 作为额外源码目录编译 |
+| `cleanroom/` | Cleanroom 版（计划中：Java 21+ + LWJGL3，接入 ModernUI 框架） |
+
 ## 已实现的功能
 
 | 功能 | 说明 |
@@ -47,11 +57,12 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 
 ## 构建与运行
 
-需要 JDK 25 运行 Gradle（Java 8 工具链会自动下载）。
+需要 JDK 25 运行 Gradle（Java 8 工具链会自动下载）。在 `forge/` 目录下执行：
 
 ```
-./gradlew build          # 输出到 build/libs/modernui-<version>.jar
-./gradlew runClient      # 启动开发客户端
+cd forge
+./gradlew build          # 输出到 forge/build/libs/modernui-<version>.jar
+./gradlew runClient      # 启动开发客户端，运行目录为 forge/run
 ```
 
 运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
@@ -60,11 +71,11 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 在聊天栏输出格式化文本、多语言文字（含中文断行）与 Emoji、模拟输入 Emoji 短代码与退格、
 打开物品栏、暂停菜单与视频设置（并拖动界面尺寸滑块）、绘制示例提示框、
 放置告示牌与带名牌的盔甲架（并截取原版字体的对照图）、打开 F3 调试界面、
-切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `run/screenshots/` 后退出。
+切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `forge/run/screenshots/` 后退出。
 自检期间会静音，并关闭"失去焦点时暂停"，因此游戏窗口不需要在前台；结束时恢复原设置：
 
 ```
-./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.core.ModernUIPlugin -Dmodernui.dev.selfTest=true"
+./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.forge.ModernUIPlugin -Dmodernui.dev.selfTest=true"
 ```
 
 ## 许可证
