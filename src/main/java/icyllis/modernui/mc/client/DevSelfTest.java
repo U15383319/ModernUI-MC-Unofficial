@@ -27,6 +27,11 @@ import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiNewChat;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiChat;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.util.SoundCategory;
+import org.lwjgl.input.Keyboard;
 import net.minecraft.client.gui.GuiListExtended;
 import net.minecraft.client.gui.GuiOptionsRowList;
 import net.minecraft.client.gui.GuiScreen;
@@ -90,10 +95,21 @@ public final class DevSelfTest {
     private String mPendingCapture;
     private boolean mDrawTooltips;
 
+    private boolean mPauseOnLostFocus;
+    private float mMasterVolume = 1;
+
     public static void registerIfEnabled() {
         if (Boolean.getBoolean("modernui.dev.selfTest")) {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Modern UI self test enabled");
-            MinecraftForge.EVENT_BUS.register(new DevSelfTest());
+            DevSelfTest test = new DevSelfTest();
+            // run in background: don't open the pause menu when the window is not focused, and be silent,
+            // the original options are restored before quitting
+            final GameSettings options = Minecraft.getMinecraft().gameSettings;
+            test.mPauseOnLostFocus = options.pauseOnLostFocus;
+            test.mMasterVolume = options.getSoundLevel(SoundCategory.MASTER);
+            options.pauseOnLostFocus = false;
+            options.setSoundLevel(SoundCategory.MASTER, 0);
+            MinecraftForge.EVENT_BUS.register(test);
         }
     }
 
@@ -110,6 +126,20 @@ public final class DevSelfTest {
         step(() -> mc.player != null && mc.world != null && mc.currentScreen == null && mTicks > 60,
                 this::printChat);
         step(() -> mTicks > 10, () -> capture("hud"));
+        // emoji shortcodes while typing in chat, then backspace should delete the whole flag
+        step(this::idle, () -> mc.displayGuiScreen(new GuiChat()));
+        step(() -> mTicks > 5, () -> {
+            typeKeys("Hi :smile: :thumbsup: :heart: :tada:");
+            logChatInput("after typing");
+        });
+        step(() -> mTicks > 5, () -> capture("chat_input"));
+        step(this::idle, () -> {
+            // the last emoji is a surrogate pair, one backspace should delete it entirely
+            typeKeys("", Keyboard.KEY_BACK);
+            logChatInput("after backspace");
+        });
+        step(() -> mTicks > 5, () -> capture("chat_input_backspace"));
+        step(this::idle, () -> mc.displayGuiScreen(null));
         // tooltips
         step(this::idle, () -> {
             mDrawTooltips = true;
@@ -158,6 +188,9 @@ public final class DevSelfTest {
         step(() -> mTicks > 20, () -> capture("world_scale1"));
         step(this::idle, () -> {
             mc.gameSettings.guiScale = 0;
+            mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
+            mc.gameSettings.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
+            mc.gameSettings.saveOptions();
             ModernUI.LOGGER.info(ModernUI.MARKER,
                     "Self test: finished, layout cache: {}, glyph atlases: {}, shutting down",
                     TextLayoutEngine.INSTANCE.getCacheSize(), TextLayoutEngine.INSTANCE.getAtlasCount());
@@ -196,6 +229,68 @@ public final class DevSelfTest {
                         "换行，并且逗号、句号不会出现在" +
                         "行首。Mixed 中英文 text 混排也应该正常" +
                         "断行。"));
+        // smile, thumbs up with skin tone, family (ZWJ), flag of China, heart with VS16, heart without VS16,
+        // keycap #, digit 1, copyright with VS16, copyright without VS16, emoji with color code
+        chat.printChatMessage(new TextComponentString("Emoji: " +
+                cps(0x1F600) + " " + cps(0x1F44D, 0x1F3FD) + " " +
+                cps(0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467) + " " + cps(0x1F1E8, 0x1F1F3) + " " +
+                cps(0x2764, 0xFE0F) + " " + cps(0x2764) + " " + cps(0x23, 0xFE0F, 0x20E3) + " 1 " +
+                cps(0xA9, 0xFE0F) + " " + cps(0xA9) + " §c" + cps(0x1F525) + "Red§r end"));
+        StringBuilder many = new StringBuilder("§bMany emoji:");
+        for (int i = 0; i < 40; i++) {
+            many.append(cps(0x1F600 + i));
+        }
+        chat.printChatMessage(new TextComponentString(many.toString()));
+    }
+
+    private static String cps(int... codePoints) {
+        return new String(codePoints, 0, codePoints.length);
+    }
+
+    /**
+     * Logs the chat input text as code points.
+     */
+    private static void logChatInput(String when) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (!(mc.currentScreen instanceof GuiChat)) {
+            return;
+        }
+        try {
+            for (Field field : GuiChat.class.getDeclaredFields()) {
+                if (field.getType() == GuiTextField.class) {
+                    field.setAccessible(true);
+                    String text = ((GuiTextField) field.get(mc.currentScreen)).getText();
+                    StringBuilder sb = new StringBuilder();
+                    text.codePoints().forEach(cp -> sb.append(cp < 0x80 ? String.valueOf((char) cp)
+                            : String.format("<U+%04X>", cp)));
+                    ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: chat input {}: {}", when, sb);
+                }
+            }
+        } catch (Exception e) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to read chat input", e);
+        }
+    }
+
+    /**
+     * Types text into the current screen through its keyTyped method, like a player.
+     */
+    private static void typeKeys(String text, int... extraKeyCodes) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen == null) {
+            return;
+        }
+        try {
+            Method keyTyped = ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_73869_a",
+                    void.class, char.class, int.class);
+            for (int i = 0; i < text.length(); i++) {
+                keyTyped.invoke(mc.currentScreen, text.charAt(i), 0);
+            }
+            for (int keyCode : extraKeyCodes) {
+                keyTyped.invoke(mc.currentScreen, (char) 0, keyCode);
+            }
+        } catch (Exception e) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to type keys", e);
+        }
     }
 
     /**

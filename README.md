@@ -21,6 +21,8 @@
 | 物品栏暂停 | 可选：打开物品栏时暂停单人游戏 |
 | 输入框撤销/重做 | 所有 `GuiTextField` 支持 Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z，连续输入会合并 |
 | 文字引擎 | 用 TrueType/OpenType 字体替换原版像素字体：按界面缩放的实际分辨率光栅化、抗锯齿；逐字符字体回退（中日韩文字等）；双向文本与阿拉伯文字形；支持全部 `§` 格式代码（颜色、粗体、斜体、下划线、删除线、乱码）；排版结果缓存 |
+| 彩色 Emoji | 使用 Google Noto Color Emoji 图片渲染 Emoji 序列（肤色、ZWJ 组合、国旗、按键帽等），按当前分辨率缩放；遵循 Emoji 呈现规则（如 ❤ 需要 VS16 才显示为彩色）；输入框中光标与删除不会拆开 Emoji |
+| Emoji 短代码 | 在聊天栏输入 Slack/Discord 风格的短代码（如 `:smile:`）会自动替换为 Emoji，可撤销 |
 | Unicode 断行 | 自动换行（提示框、书本、聊天栏、告示牌）遵循 Unicode 断行规则：中日韩文字可在字与字之间换行，标点不会出现在行首；聊天栏换行后的行首不再有多余空格 |
 | 界面尺寸滑块 | 视频设置中的"界面尺寸"改为滑块，可选当前窗口支持的所有缩放倍数（自动、1、2、3、4…） |
 | 额外字体注册 | 自动注册 `resourcepacks` 和 `config/ModernUI/fonts` 文件夹中的 TTF/OTF 字体，也可在配置中指定字体文件或文件夹，之后即可在字体列表中按名称使用 |
@@ -36,9 +38,9 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 
 ## 尚未移植
 
-- 文字引擎的高级部分：彩色 Emoji、SDF 世界文字渲染、位图字体
+- 文字引擎的高级部分：SDF 世界文字渲染、位图字体
 - ModernUI 风格的设置中心界面（目前使用 Forge 自动生成的配置界面）
-- 无边框全屏窗口模式、Emoji 短代码、本地音乐播放器
+- 无边框全屏窗口模式、本地音乐播放器
 - ModernUI 框架本身（View 系统等），计划在 Cleanroom 版本中提供
 
 ## 构建与运行
@@ -53,10 +55,11 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
 
 开发自检：加上 `-Dmodernui.dev.selfTest=true` 启动客户端，会自动创建测试世界、
-在聊天栏输出格式化文本与多语言文字（含中文断行）、打开物品栏、暂停菜单与视频设置
-（并拖动界面尺寸滑块）、绘制示例提示框、
+在聊天栏输出格式化文本、多语言文字（含中文断行）与 Emoji、模拟输入 Emoji 短代码与退格、
+打开物品栏、暂停菜单与视频设置（并拖动界面尺寸滑块）、绘制示例提示框、
 放置告示牌与带名牌的盔甲架（并截取原版字体的对照图）、打开 F3 调试界面、
-切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `run/screenshots/` 后退出：
+切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `run/screenshots/` 后退出。
+自检期间会静音，并关闭"失去焦点时暂停"，因此游戏窗口不需要在前台；结束时恢复原设置：
 
 ```
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.core.ModernUIPlugin -Dmodernui.dev.selfTest=true"
@@ -65,3 +68,7 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 ## 许可证
 
 与原项目相同，使用 [LGPL-3.0-or-later](LICENSE)。Modern UI 版权归 BloCamLimb 所有。
+
+Emoji 图片来自 [Google Noto Emoji](https://github.com/googlefonts/noto-emoji)，使用 Apache License 2.0，
+见 [assets/modernui/emoji/license.txt](src/main/resources/assets/modernui/emoji/license.txt)。
+Emoji 短代码数据（`emoji_data.json`）来自原 ModernUI-MC 项目。

@@ -93,3 +93,7 @@ modernui.config.general.guiScaleSlider=GUI Scale Slider
 modernui.config.general.guiScaleSlider.tooltip=Change the GUI scale option in video settings to a slider covering every available scale.
 modernui.config.text.fontRegistrationList=Font Registration List
 modernui.config.text.fontRegistrationList.tooltip=Additional font files or directories to register. Fonts in 'resourcepacks' and 'config/ModernUI/fonts' are registered too.
+modernui.config.general.emojiShortcodes=Emoji Shortcodes
+modernui.config.general.emojiShortcodes.tooltip=Replace Slack or Discord shortcodes (e.g. :smile:) with emoji while typing in chat.
+modernui.config.text.colorEmoji=Color Emoji
+modernui.config.text.colorEmoji.tooltip=Render emoji sequences with Google Noto Color Emoji images.

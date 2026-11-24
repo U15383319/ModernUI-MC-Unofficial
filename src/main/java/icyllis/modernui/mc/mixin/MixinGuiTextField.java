@@ -20,6 +20,7 @@ package icyllis.modernui.mc.mixin;
 
 import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.TextFieldUndoManager;
+import icyllis.modernui.mc.text.GraphemeUtil;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import org.lwjgl.input.Keyboard;
@@ -29,6 +30,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -47,6 +49,9 @@ public abstract class MixinGuiTextField {
 
     @Shadow
     private int cursorPosition;
+
+    @Shadow
+    private int selectionEnd;
 
     @Shadow
     private int cursorCounter;
@@ -96,6 +101,31 @@ public abstract class MixinGuiTextField {
                 modernUI$undoManager.record(oldText, modernUI$oldCursor, text, cursorPosition);
             }
         }
+    }
+
+    /**
+     * Never place the cursor inside a grapheme cluster (surrogate pairs, emoji sequences...).
+     */
+    @ModifyVariable(method = "setCursorPosition", at = @At("HEAD"), argsOnly = true)
+    private int onSetCursorPositionSnap(int pos) {
+        return GraphemeUtil.snap(text, pos, pos > cursorPosition);
+    }
+
+    @ModifyVariable(method = "setSelectionPos", at = @At("HEAD"), argsOnly = true)
+    private int onSetSelectionPosSnap(int position) {
+        return GraphemeUtil.snap(text, position, position > selectionEnd);
+    }
+
+    /**
+     * Delete whole grapheme clusters.
+     */
+    @ModifyVariable(method = "deleteFromCursor", at = @At("HEAD"), argsOnly = true)
+    private int onDeleteFromCursorSnap(int num) {
+        if (num == 0 || selectionEnd != cursorPosition) {
+            return num;
+        }
+        int target = GraphemeUtil.snap(text, cursorPosition + num, num > 0);
+        return target - cursorPosition;
     }
 
     /**

@@ -11,6 +11,7 @@
 		"AccessShaderGroup",
 		"AccessSoundHandler",
 		"MixinFontRenderer",
+		"MixinGuiChat",
 		"MixinGuiOptionsRowList",
 		"MixinGuiScreen",
 		"MixinGuiScrollingList",

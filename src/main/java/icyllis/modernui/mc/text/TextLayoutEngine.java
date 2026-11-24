@@ -70,6 +70,15 @@ public final class TextLayoutEngine {
     public static volatile boolean sAutoHinting = true;
     public static volatile int sCacheLifespan = 6; // seconds
 
+    public static volatile boolean sEmoji = true;
+
+    // a pseudo font index for emoji glyphs, the glyph code is emoji id
+    static final int EMOJI_FONT = -2;
+    // in GUI scaled pixels for base font size 8
+    private static final float EMOJI_SIZE = 9;
+    private static final float EMOJI_SPACING = 1;
+    private static final float EMOJI_ASCENT = 7.5f;
+
     private static final String FORMATTING_CODES = "0123456789abcdefklmnor";
     private static final char[] OBFUSCATED_CHARS =
             "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();
@@ -90,6 +99,12 @@ public final class TextLayoutEngine {
     private float mUnderlineThickness;
     private float mStrikethroughOffset;
     private float mStrikethroughThickness;
+
+    // in device pixels
+    private int mEmojiSize;
+    private int mEmojiAdvance;
+    private int mEmojiOffsetX;
+    private int mEmojiOffsetY;
 
     private final HashMap<String, TextLayout> mLayoutCache = new HashMap<>();
     private long mLastCleanup;
@@ -189,6 +204,13 @@ public final class TextLayoutEngine {
         mUnderlineThickness = Math.max(Math.round(metrics.getUnderlineThickness()), 1) / res;
         mStrikethroughOffset = Math.round(metrics.getStrikethroughOffset()) / res;
         mStrikethroughThickness = Math.max(Math.round(metrics.getStrikethroughThickness()), 1) / res;
+
+        // emoji are 9 pixels in a 9-pixel line for base font size 8, with 1 pixel spacing
+        float scale = sBaseFontSize / DEFAULT_BASE_FONT_SIZE * res;
+        mEmojiSize = Math.max(Math.round(EMOJI_SIZE * scale), 1);
+        mEmojiAdvance = Math.round((EMOJI_SIZE + EMOJI_SPACING) * scale);
+        mEmojiOffsetX = Math.round(EMOJI_SPACING * 0.5f * scale);
+        mEmojiOffsetY = -Math.round(EMOJI_ASCENT * scale);
         ModernUI.LOGGER.debug(ModernUI.MARKER, "Text engine reloaded, resolution level: {}, font size: {}",
                 resLevel, mFontSize);
     }
@@ -348,12 +370,29 @@ public final class TextLayoutEngine {
                             int[] styles, int[] toOrig, float[] charAdvances,
                             GlyphList glyphs, float pen) {
         final FontCollection fonts = mFontCollection;
-        // split into segments with the same font and AWT style, in logical order
+        final EmojiData emojis = sEmoji ? EmojiData.getInstance() : null;
+        final int[] emojiId = new int[1];
+        // split into segments with the same font and AWT style, in logical order,
+        // each emoji sequence is a segment of its own
         List<int[]> segments = new ArrayList<>();
         int segStart = start;
         int segFont = -1;
         int segStyle = -1;
         for (int i = start; i < limit; ) {
+            if (emojis != null) {
+                int length = emojis.match(plain, i, limit, emojiId);
+                if (length > 0) {
+                    if (segFont != -1 && segStart < i) {
+                        segments.add(new int[]{segStart, i, segFont, segStyle});
+                    }
+                    segments.add(new int[]{i, i + length, EMOJI_FONT, emojiId[0]});
+                    i += length;
+                    segStart = i;
+                    segFont = -1;
+                    segStyle = -1;
+                    continue;
+                }
+            }
             int cp = Character.codePointAt(plain, i, limit);
             int count = Character.charCount(cp);
             int fontIndex = fonts.getFontIndex(cp);
@@ -372,7 +411,9 @@ public final class TextLayoutEngine {
             }
             i += count;
         }
-        segments.add(new int[]{segStart, limit, segFont, segStyle});
+        if (segFont != -1 && segStart < limit) {
+            segments.add(new int[]{segStart, limit, segFont, segStyle});
+        }
 
         final int layoutFlags = rtl ? Font.LAYOUT_RIGHT_TO_LEFT : Font.LAYOUT_LEFT_TO_RIGHT;
         final int size = segments.size();
@@ -381,6 +422,13 @@ public final class TextLayoutEngine {
             final int segBegin = seg[0];
             final int segEnd = seg[1];
             final int fontIndex = seg[2];
+            if (fontIndex == EMOJI_FONT) {
+                // seg[3] is emoji id, the advance belongs to the first char
+                charAdvances[toOrig[segBegin]] += mEmojiAdvance;
+                glyphs.add(EMOJI_FONT, seg[3], styles[segBegin], pen, mEmojiAdvance);
+                pen += mEmojiAdvance;
+                continue;
+            }
             final int awtStyle = seg[3];
             Font font = fonts.getFont(fontIndex, awtStyle, mFontSize);
             GlyphVector vector = font.layoutGlyphVector(mFrc, plain, segBegin, segEnd, layoutFlags);
@@ -402,6 +450,13 @@ public final class TextLayoutEngine {
 
     @Nonnull
     private GlyphManager.GlyphInfo lookupGlyph(int fontIndex, int flags, int glyphCode) {
+        if (fontIndex == EMOJI_FONT) {
+            EmojiData data = EmojiData.getInstance();
+            if (data == null) {
+                return GlyphManager.GlyphInfo.EMPTY;
+            }
+            return mGlyphManager.lookupEmoji(data, glyphCode, mEmojiSize, mEmojiOffsetX, mEmojiOffsetY);
+        }
         if ((glyphCode & 0xFFFF) >= TextLayout.INVISIBLE_GLYPH) {
             return GlyphManager.GlyphInfo.EMPTY;
         }
@@ -469,7 +524,12 @@ public final class TextLayoutEngine {
         for (int i = 0; i < count; i++) {
             final int flags = layout.mFlags[i];
             GlyphManager.GlyphInfo glyph = infos[i];
-            if ((flags & TextLayout.OBFUSCATED) != 0 && glyph.texture != 0) {
+            final boolean emoji = layout.mFontIndices[i] == EMOJI_FONT;
+            if (emoji && shadow) {
+                // color emoji have no shadow
+                continue;
+            }
+            if (!emoji && (flags & TextLayout.OBFUSCATED) != 0 && glyph.texture != 0) {
                 GlyphManager.GlyphInfo random = randomObfuscatedGlyph(layout.mFontIndices[i], flags);
                 if (random != null && random.texture != 0) {
                     glyph = random;
@@ -490,7 +550,10 @@ public final class TextLayoutEngine {
             }
             final int colorIndex = flags & TextLayout.COLOR_MASK;
             float cr = r, cg = g, cb = b;
-            if (colorIndex < 16) {
+            if (emoji) {
+                // keep the colors of emoji
+                cr = cg = cb = 1.0f;
+            } else if (colorIndex < 16) {
                 int color = colorCode[shadow ? colorIndex + 16 : colorIndex];
                 cr = (color >> 16 & 0xFF) / 255.0f;
                 cg = (color >> 8 & 0xFF) / 255.0f;
@@ -698,12 +761,54 @@ public final class TextLayoutEngine {
         breaker.setText(text);
         int b = breaker.isBoundary(limit) ? limit : breaker.preceding(limit);
         while (b != BreakIterator.DONE && b > 0) {
-            if (text.charAt(b - 1) != '§') {
+            if (text.charAt(b - 1) != '§' && !isInsideEmojiSequence(text, b)) {
                 return b;
             }
             b = breaker.preceding(b);
         }
         return -1;
+    }
+
+    /**
+     * Returns true if a break at the given index splits an emoji sequence (ZWJ sequences,
+     * variation selectors, keycaps, skin tones and tags).
+     */
+    private static boolean isInsideEmojiSequence(@Nonnull String text, int index) {
+        if (index <= 0 || index >= text.length()) {
+            return false;
+        }
+        if (text.charAt(index - 1) == EmojiData.ZERO_WIDTH_JOINER) {
+            return true;
+        }
+        int cp = text.codePointAt(index);
+        return cp == EmojiData.ZERO_WIDTH_JOINER ||
+                cp == EmojiData.VARIATION_SELECTOR_15 || cp == EmojiData.VARIATION_SELECTOR_16 ||
+                cp == EmojiData.COMBINING_ENCLOSING_KEYCAP ||
+                (cp >= 0x1F3FB && cp <= 0x1F3FF) ||
+                (cp >= 0xE0020 && cp <= 0xE007F) ||
+                // between two regional indicators of a flag
+                (cp >= 0x1F1E6 && cp <= 0x1F1FF && index >= 2 &&
+                        Character.isLowSurrogate(text.charAt(index - 1)) &&
+                        isRegionalIndicatorPairStart(text, index - 2));
+    }
+
+    private static boolean isRegionalIndicatorPairStart(@Nonnull String text, int index) {
+        // count the regional indicators before and including the index, a flag starts at an even count
+        int count = 0;
+        int i = index;
+        while (i >= 0) {
+            int cp = text.codePointAt(i);
+            if (cp < 0x1F1E6 || cp > 0x1F1FF) {
+                break;
+            }
+            count++;
+            if (i >= 2 && Character.isLowSurrogate(text.charAt(i - 1))) {
+                i -= 2;
+            } else {
+                break;
+            }
+        }
+        return (count & 1) == 1;
     }
 
     // ---- debug info ----

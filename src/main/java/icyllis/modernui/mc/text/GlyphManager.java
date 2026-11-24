@@ -19,6 +19,7 @@
 package icyllis.modernui.mc.text;
 
 import icyllis.modernui.mc.ModernUI;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.GlStateManager;
@@ -35,7 +36,9 @@ import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.image.BufferedImage;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
+import javax.imageio.ImageIO;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -94,6 +97,9 @@ public final class GlyphManager {
     }
 
     private final List<Atlas> mAtlases = new ArrayList<>();
+    // RGBA atlases for emoji
+    private final List<Atlas> mColorAtlases = new ArrayList<>();
+    private final Int2ObjectOpenHashMap<GlyphInfo> mEmojis = new Int2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<GlyphInfo> mGlyphs = new Long2ObjectOpenHashMap<>();
 
     private BufferedImage mImage;
@@ -184,7 +190,7 @@ public final class GlyphManager {
         }
         buffer.flip();
 
-        Atlas atlas = allocate(width, height);
+        Atlas atlas = allocate(mAtlases, width, height, false);
         int x = atlas.cursorX;
         int y = atlas.cursorY;
         atlas.cursorX += width + PADDING;
@@ -220,8 +226,8 @@ public final class GlyphManager {
     }
 
     @Nonnull
-    private Atlas allocate(int width, int height) {
-        Atlas atlas = mAtlases.isEmpty() ? null : mAtlases.get(mAtlases.size() - 1);
+    private static Atlas allocate(List<Atlas> atlases, int width, int height, boolean color) {
+        Atlas atlas = atlases.isEmpty() ? null : atlases.get(atlases.size() - 1);
         if (atlas != null) {
             if (atlas.cursorX + width + PADDING > ATLAS_SIZE) {
                 // next row
@@ -233,13 +239,110 @@ public final class GlyphManager {
                 return atlas;
             }
         }
-        atlas = new Atlas(createTexture());
-        mAtlases.add(atlas);
-        ModernUI.LOGGER.debug(ModernUI.MARKER, "Created glyph atlas #{}", mAtlases.size());
+        atlas = new Atlas(createTexture(color));
+        atlases.add(atlas);
+        ModernUI.LOGGER.debug(ModernUI.MARKER, "Created {} atlas #{}", color ? "emoji" : "glyph", atlases.size());
         return atlas;
     }
 
-    private static int createTexture() {
+    /**
+     * Returns the emoji image scaled to the given size in device pixels, load it if absent.
+     *
+     * @param id      emoji id
+     * @param size    image size in device pixels
+     * @param offsetX offset of the image from pen position, in device pixels
+     * @param offsetY offset of the image from baseline, in device pixels
+     */
+    @Nonnull
+    public GlyphInfo lookupEmoji(@Nonnull EmojiData data, int id, int size, int offsetX, int offsetY) {
+        GlyphInfo glyph = mEmojis.get(id);
+        if (glyph == null) {
+            try {
+                glyph = rasterizeEmoji(data, id, size, offsetX, offsetY);
+            } catch (Throwable t) {
+                ModernUI.LOGGER.error(ModernUI.MARKER, "Failed to load emoji {}", data.getFileName(id), t);
+                glyph = GlyphInfo.EMPTY;
+            }
+            mEmojis.put(id, glyph);
+        }
+        return glyph;
+    }
+
+    @Nonnull
+    private GlyphInfo rasterizeEmoji(@Nonnull EmojiData data, int id, int size, int offsetX, int offsetY)
+            throws Exception {
+        BufferedImage image;
+        try (InputStream stream = data.openImage(id)) {
+            if (stream == null) {
+                return GlyphInfo.EMPTY;
+            }
+            image = ImageIO.read(stream);
+        }
+        if (image == null || size <= 0 || size > ATLAS_SIZE / 4) {
+            return GlyphInfo.EMPTY;
+        }
+        // downscale by halves for quality, then to the exact size
+        int w = image.getWidth();
+        while (w / 2 >= size) {
+            w /= 2;
+            image = scale(image, w);
+        }
+        if (w != size) {
+            image = scale(image, size);
+        }
+        final int width = size + PADDING * 2;
+        final int height = size + PADDING * 2;
+        ByteBuffer buffer = GLAllocation.createDirectByteBuffer(width * height * 4);
+        int[] row = new int[size];
+        for (int y = 0; y < height; y++) {
+            boolean inside = y >= PADDING && y < PADDING + size;
+            if (inside) {
+                image.getRGB(0, y - PADDING, size, 1, row, 0, size);
+            }
+            for (int x = 0; x < width; x++) {
+                int argb = 0;
+                if (inside && x >= PADDING && x < PADDING + size) {
+                    argb = row[x - PADDING];
+                }
+                buffer.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+            }
+        }
+        buffer.flip();
+
+        Atlas atlas = allocate(mColorAtlases, width, height, true);
+        int x = atlas.cursorX;
+        int y = atlas.cursorY;
+        atlas.cursorX += width + PADDING;
+        atlas.rowHeight = Math.max(atlas.rowHeight, height);
+
+        GlStateManager.bindTexture(atlas.texture);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+
+        final float inv = 1.0f / ATLAS_SIZE;
+        return new GlyphInfo(atlas.texture,
+                offsetX - PADDING, offsetY - PADDING, width, height,
+                x * inv, y * inv, (x + width) * inv, (y + height) * inv);
+    }
+
+    @Nonnull
+    private static BufferedImage scale(@Nonnull BufferedImage src, int size) {
+        // premultiplied, so transparent pixels don't darken the edges when filtering
+        BufferedImage dst = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = dst.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.setComposite(AlphaComposite.Src);
+        g.drawImage(src, 0, 0, size, size, null);
+        g.dispose();
+        return dst;
+    }
+
+    private static int createTexture(boolean color) {
         int texture = GlStateManager.generateTexture();
         GlStateManager.bindTexture(texture);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -248,19 +351,24 @@ public final class GlyphManager {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
         // zero initialized
-        ByteBuffer zeros = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE);
+        ByteBuffer zeros = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE * (color ? 4 : 1));
         GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA8, ATLAS_SIZE, ATLAS_SIZE, 0,
-                GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
+        if (color) {
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, ATLAS_SIZE, ATLAS_SIZE, 0,
+                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zeros);
+        } else {
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA8, ATLAS_SIZE, ATLAS_SIZE, 0,
+                    GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
+        }
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         return texture;
     }
 
     public int getAtlasCount() {
-        return mAtlases.size();
+        return mAtlases.size() + mColorAtlases.size();
     }
 
     /**
@@ -270,7 +378,12 @@ public final class GlyphManager {
         for (Atlas atlas : mAtlases) {
             GlStateManager.deleteTexture(atlas.texture);
         }
+        for (Atlas atlas : mColorAtlases) {
+            GlStateManager.deleteTexture(atlas.texture);
+        }
         mAtlases.clear();
+        mColorAtlases.clear();
         mGlyphs.clear();
+        mEmojis.clear();
     }
 }

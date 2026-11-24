@@ -227,6 +227,10 @@ public final class ModernUIConfig {
                 "Change the GUI scale option in video settings to a slider,",
                 "which covers every scale available for the window size (Auto, 1, 2, 3, 4...)."})
         public boolean guiScaleSlider = true;
+
+        @Config.LangKey("modernui.config.general.emojiShortcodes")
+        @Config.Comment("Allow Slack or Discord shortcodes (e.g. :smile:) to be replaced by emoji while typing in chat.")
+        public boolean emojiShortcodes = true;
     }
 
     public static final class Text {
@@ -258,6 +262,12 @@ public final class ModernUIConfig {
                 "Font files in the 'resourcepacks' and 'config/ModernUI/fonts' directories are registered too.",
                 "For TrueType/OpenType collections, only the first font family will be registered."})
         public String[] fontRegistrationList = {};
+
+        @Config.LangKey("modernui.config.text.colorEmoji")
+        @Config.Comment({
+                "Render emoji sequences with Google Noto Color Emoji images.",
+                "See Unicode emoji specification for details on how this affects text layout."})
+        public boolean colorEmoji = true;
 
         @Config.LangKey("modernui.config.text.baseFontSize")
         @Config.Comment("Control base font size, in GUI scaled pixels. The default and vanilla value is 8.")
@@ -330,12 +340,14 @@ public final class ModernUIConfig {
         ClientEventHandler.sSmoothScrolling = g.smoothScrolling;
         ClientEventHandler.sTextFieldUndo = g.textFieldUndo;
         ClientEventHandler.sGuiScaleSlider = g.guiScaleSlider;
+        ClientEventHandler.sEmojiShortcodes = g.emojiShortcodes;
 
         final Text x = TEXT;
         TextLayoutEngine.sEnabled = x.enable;
         TextLayoutEngine.sFirstFontFamily = x.firstFontFamily;
         TextLayoutEngine.sFallbackFontFamilyList = x.fallbackFontFamilyList.clone();
         TextLayoutEngine.sFontRegistrationList = x.fontRegistrationList.clone();
+        TextLayoutEngine.sEmoji = x.colorEmoji;
         TextLayoutEngine.sBaseFontSize = (float) x.baseFontSize;
         TextLayoutEngine.sBaselineOffset = (float) x.baselineShift;
         TextLayoutEngine.sShadowOffset = (float) x.shadowOffset;
