@@ -15,7 +15,7 @@
 |---|---|
 | `common/` | 两个版本共用的源码与资源（必须兼容 Java 8），不单独构建 |
 | `forge/` | 普通 Forge 1.12.2 版（Java 8 + LWJGL2，ForgeDevEnv 模板，依赖 MixinBooter），把 `common/` 作为额外源码目录编译 |
-| `cleanroom/` | Cleanroom 版（计划中：Java 21+ + LWJGL3，接入 ModernUI 框架） |
+| `cleanroom/` | Cleanroom 版（Java 25 + LWJGL3/SDL3，Cleanroom 官方模组模板）。目前与 Forge 版功能相同，窗口模式改用 SDL 实现并额外支持"最大化（带边框）"；后续将接入 ModernUI 框架 |
 
 ## 已实现的功能
 
@@ -66,6 +66,14 @@ cd forge
 ```
 
 运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
+
+Cleanroom 版需要 JDK 25，在 `cleanroom/` 目录下执行（Cleanroom 自带 Mixin，不需要 MixinBooter）：
+
+```
+cd cleanroom
+./gradlew build          # 输出到 cleanroom/build/libs/
+./gradlew runClient      # 运行目录为 cleanroom/run/client
+```
 
 开发自检：加上 `-Dmodernui.dev.selfTest=true` 启动客户端，会自动创建测试世界、
 在聊天栏输出格式化文本、多语言文字（含中文断行）与 Emoji、模拟输入 Emoji 短代码与退格、

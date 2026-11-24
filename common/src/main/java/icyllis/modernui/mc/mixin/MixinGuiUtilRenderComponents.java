@@ -49,8 +49,10 @@ public abstract class MixinGuiUtilRenderComponents {
         return font.trimStringToWidth(text, width, reverse);
     }
 
+    // optional: Cleanroom already replaces this call with an ICU4J line break iterator
     @Redirect(method = "splitText",
-            at = @At(value = "INVOKE", target = "Ljava/lang/String;lastIndexOf(I)I", remap = false))
+            at = @At(value = "INVOKE", target = "Ljava/lang/String;lastIndexOf(I)I", remap = false),
+            require = 0)
     private static int onFindBreak(String trimmed, int ch,
                                    ITextComponent textComponent, int maxTextLength, FontRenderer font,
                                    boolean trimSpace, boolean forceTextColor) {

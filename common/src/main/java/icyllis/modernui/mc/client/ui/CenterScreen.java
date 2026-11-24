@@ -152,7 +152,7 @@ public class CenterScreen extends GuiScreen {
         screen.add(new StringListOption("modernui.config.screen.blurBlacklist",
                 () -> s.blurBlacklist, v -> s.blurBlacklist = v));
         screen.add(new CategoryTitle("modernui.center.category.window"));
-        screen.add(new EnumOption<>("modernui.config.screen.windowMode", WindowModeHandler.WindowMode.values(),
+        screen.add(new EnumOption<>("modernui.config.screen.windowMode", WindowModeHandler.getSupportedModes(),
                 () -> s.windowMode, v -> s.windowMode = v, WindowModeHandler.WindowMode::getDisplayName));
         screen.add(new IntOption("modernui.config.screen.framerateInactive", 0, 255, 5,
                 () -> s.framerateInactive, v -> s.framerateInactive = v));

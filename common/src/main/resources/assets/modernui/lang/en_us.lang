@@ -121,3 +121,4 @@ modernui.music.playlist=Playlist
 modernui.music.refresh=Refresh
 modernui.music.openFolder=Open Folder
 modernui.music.empty=Put .ogg or .wav files in the music folder, then click Refresh.
+modernui.windowMode.maximized=Maximized

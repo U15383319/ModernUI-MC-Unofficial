@@ -27,21 +27,21 @@ import org.lwjgl.opengl.DisplayMode;
 import javax.annotation.Nonnull;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Window modes for LWJGL 2. LWJGL 2 can't change window decorations at runtime, but
- * {@link Display#setDisplayMode} recreates the window, which reads the
- * {@code org.lwjgl.opengl.Window.undecorated} system property again.
+ * Window modes. The implementation depends on the window system: LWJGL 2 on plain Forge
+ * (the default backend), SDL on Cleanroom (set by the Cleanroom entry).
  */
 public final class WindowModeHandler {
-
-    private static final String UNDECORATED_PROPERTY = "org.lwjgl.opengl.Window.undecorated";
 
     public enum WindowMode {
         NORMAL,
         FULLSCREEN,
         FULLSCREEN_BORDERLESS,
+        MAXIMIZED,
         MAXIMIZED_BORDERLESS,
         WINDOWED,
         WINDOWED_BORDERLESS;
@@ -52,23 +52,58 @@ public final class WindowModeHandler {
         }
     }
 
+    /**
+     * The window system specific implementation, called on the main thread.
+     */
+    public interface Backend {
+
+        boolean isSupported(@Nonnull WindowMode mode);
+
+        void apply(@Nonnull Minecraft mc, @Nonnull WindowMode mode) throws Exception;
+
+        /**
+         * Restores a normal decorated window, from a borderless mode.
+         */
+        void restoreWindowed(@Nonnull Minecraft mc) throws Exception;
+
+        /**
+         * Called before vanilla exclusive fullscreen is toggled.
+         */
+        void beforeVanillaFullscreen(@Nonnull Minecraft mc);
+
+        boolean isUndecorated();
+    }
+
     // config value
     public static volatile WindowMode sWindowMode = WindowMode.NORMAL;
+
+    private static Backend sBackend = new Lwjgl2Backend();
 
     // true after the game is loaded
     private static boolean sReady;
     private static WindowMode sApplied = WindowMode.NORMAL;
-    private static boolean sUndecorated;
     // true when calling vanilla toggleFullscreen() internally
     private static boolean sInternalToggle;
 
-    // the last bounds of a decorated window
-    private static int sWindowedWidth = 854;
-    private static int sWindowedHeight = 480;
-    private static int sWindowedX = -1;
-    private static int sWindowedY = -1;
-
     private WindowModeHandler() {
+    }
+
+    public static void setBackend(@Nonnull Backend backend) {
+        sBackend = backend;
+    }
+
+    /**
+     * @return the modes supported by the current backend
+     */
+    @Nonnull
+    public static WindowMode[] getSupportedModes() {
+        List<WindowMode> modes = new ArrayList<>();
+        for (WindowMode mode : WindowMode.values()) {
+            if (sBackend.isSupported(mode)) {
+                modes.add(mode);
+            }
+        }
+        return modes.toArray(new WindowMode[0]);
     }
 
     /**
@@ -97,51 +132,20 @@ public final class WindowModeHandler {
     }
 
     public static boolean isUndecorated() {
-        return sUndecorated;
+        return sBackend.isUndecorated();
     }
 
     public static void apply(@Nonnull WindowMode mode) {
         final Minecraft mc = Minecraft.getMinecraft();
-        rememberWindowedBounds(mc);
+        if (!sBackend.isSupported(mode)) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Window mode {} is not supported, use normal", mode);
+            mode = WindowMode.NORMAL;
+        }
         try {
-            switch (mode) {
-                case NORMAL:
-                    // do nothing, but restore decorations if we removed them
-                    if (sUndecorated && !mc.isFullScreen()) {
-                        setWindow(mc, false, sWindowedWidth, sWindowedHeight, sWindowedX, sWindowedY);
-                    }
-                    break;
-                case FULLSCREEN:
-                    if (sUndecorated) {
-                        setWindow(mc, false, sWindowedWidth, sWindowedHeight, sWindowedX, sWindowedY);
-                    }
-                    if (!mc.isFullScreen()) {
-                        toggleVanillaFullscreen(mc);
-                    }
-                    break;
-                case FULLSCREEN_BORDERLESS: {
-                    leaveFullscreen(mc);
-                    DisplayMode desktop = Display.getDesktopDisplayMode();
-                    setWindow(mc, true, desktop.getWidth(), desktop.getHeight(), 0, 0);
-                    break;
-                }
-                case MAXIMIZED_BORDERLESS: {
-                    leaveFullscreen(mc);
-                    Rectangle area = getWorkArea();
-                    setWindow(mc, true, area.width, area.height, area.x, area.y);
-                    break;
-                }
-                case WINDOWED:
-                    leaveFullscreen(mc);
-                    setWindow(mc, false, sWindowedWidth, sWindowedHeight, sWindowedX, sWindowedY);
-                    break;
-                case WINDOWED_BORDERLESS:
-                    leaveFullscreen(mc);
-                    setWindow(mc, true, sWindowedWidth, sWindowedHeight, sWindowedX, sWindowedY);
-                    break;
-            }
+            sBackend.apply(mc, mode);
             ModernUI.LOGGER.info(ModernUI.MARKER, "Applied window mode {}: {}x{} at ({}, {}), undecorated: {}",
-                    mode, Display.getWidth(), Display.getHeight(), Display.getX(), Display.getY(), sUndecorated);
+                    mode, Display.getWidth(), Display.getHeight(), Display.getX(), Display.getY(),
+                    sBackend.isUndecorated());
         } catch (Exception e) {
             ModernUI.LOGGER.error(ModernUI.MARKER, "Failed to apply window mode {}", mode, e);
         }
@@ -161,9 +165,9 @@ public final class WindowModeHandler {
         WindowMode mode = sWindowMode;
         if (mode == WindowMode.FULLSCREEN_BORDERLESS || mode == WindowMode.MAXIMIZED_BORDERLESS) {
             // toggle between the borderless mode and a decorated window
-            if (sUndecorated && !mc.isFullScreen()) {
+            if (sApplied == mode && !mc.isFullScreen()) {
                 try {
-                    setWindow(mc, false, sWindowedWidth, sWindowedHeight, sWindowedX, sWindowedY);
+                    sBackend.restoreWindowed(mc);
                 } catch (Exception e) {
                     ModernUI.LOGGER.error(ModernUI.MARKER, "Failed to restore window", e);
                 }
@@ -173,16 +177,14 @@ public final class WindowModeHandler {
             }
             return true;
         }
-        if (sUndecorated) {
-            // the exclusive fullscreen and the window after it should be decorated
-            System.setProperty(UNDECORATED_PROPERTY, "false");
-            sUndecorated = false;
-            Display.setResizable(true);
-        }
+        sBackend.beforeVanillaFullscreen(mc);
         return false;
     }
 
-    private static void toggleVanillaFullscreen(Minecraft mc) {
+    /**
+     * Toggles vanilla exclusive fullscreen, without our hook.
+     */
+    public static void toggleVanillaFullscreen(@Nonnull Minecraft mc) {
         sInternalToggle = true;
         try {
             mc.toggleFullscreen();
@@ -191,43 +193,129 @@ public final class WindowModeHandler {
         }
     }
 
-    private static void leaveFullscreen(Minecraft mc) {
+    public static void leaveFullscreen(@Nonnull Minecraft mc) {
         if (mc.isFullScreen()) {
             toggleVanillaFullscreen(mc);
         }
     }
 
-    private static void rememberWindowedBounds(Minecraft mc) {
-        if (!mc.isFullScreen() && !sUndecorated && Display.isCreated()) {
-            sWindowedWidth = Display.getWidth();
-            sWindowedHeight = Display.getHeight();
-            sWindowedX = Display.getX();
-            sWindowedY = Display.getY();
-        }
-    }
+    /**
+     * LWJGL 2 can't change window decorations at runtime, but {@link Display#setDisplayMode}
+     * recreates the window, which reads the {@code org.lwjgl.opengl.Window.undecorated}
+     * system property again. LWJGL 2 has no maximize, so decorated maximized is not supported.
+     */
+    private static final class Lwjgl2Backend implements Backend {
 
-    @Nonnull
-    private static Rectangle getWorkArea() {
-        try {
-            // the desktop without taskbar
-            return GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        } catch (Throwable t) {
-            DisplayMode desktop = Display.getDesktopDisplayMode();
-            return new Rectangle(0, 0, desktop.getWidth(), desktop.getHeight());
-        }
-    }
+        private static final String UNDECORATED_PROPERTY = "org.lwjgl.opengl.Window.undecorated";
 
-    private static void setWindow(Minecraft mc, boolean undecorated, int width, int height, int x, int y)
-            throws Exception {
-        System.setProperty(UNDECORATED_PROPERTY, Boolean.toString(undecorated));
-        if (undecorated != sUndecorated || Display.getWidth() != width || Display.getHeight() != height) {
-            // recreates the window
-            Display.setDisplayMode(new DisplayMode(width, height));
+        private boolean mUndecorated;
+
+        // the last bounds of a decorated window
+        private int mWindowedWidth = 854;
+        private int mWindowedHeight = 480;
+        private int mWindowedX = -1;
+        private int mWindowedY = -1;
+
+        @Override
+        public boolean isSupported(@Nonnull WindowMode mode) {
+            return mode != WindowMode.MAXIMIZED;
         }
-        sUndecorated = undecorated;
-        Display.setResizable(!undecorated);
-        // -1 means centered
-        Display.setLocation(x, y);
-        mc.resize(Display.getWidth(), Display.getHeight());
+
+        @Override
+        public boolean isUndecorated() {
+            return mUndecorated;
+        }
+
+        @Override
+        public void apply(@Nonnull Minecraft mc, @Nonnull WindowMode mode) throws Exception {
+            rememberWindowedBounds(mc);
+            switch (mode) {
+                case NORMAL:
+                    // do nothing, but restore decorations if we removed them
+                    if (mUndecorated && !mc.isFullScreen()) {
+                        restoreWindowed(mc);
+                    }
+                    break;
+                case FULLSCREEN:
+                    if (mUndecorated) {
+                        restoreWindowed(mc);
+                    }
+                    if (!mc.isFullScreen()) {
+                        toggleVanillaFullscreen(mc);
+                    }
+                    break;
+                case FULLSCREEN_BORDERLESS: {
+                    leaveFullscreen(mc);
+                    DisplayMode desktop = Display.getDesktopDisplayMode();
+                    setWindow(mc, true, desktop.getWidth(), desktop.getHeight(), 0, 0);
+                    break;
+                }
+                case MAXIMIZED_BORDERLESS: {
+                    leaveFullscreen(mc);
+                    Rectangle area = getWorkArea();
+                    setWindow(mc, true, area.width, area.height, area.x, area.y);
+                    break;
+                }
+                case WINDOWED:
+                    leaveFullscreen(mc);
+                    restoreWindowed(mc);
+                    break;
+                case WINDOWED_BORDERLESS:
+                    leaveFullscreen(mc);
+                    setWindow(mc, true, mWindowedWidth, mWindowedHeight, mWindowedX, mWindowedY);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        @Override
+        public void restoreWindowed(@Nonnull Minecraft mc) throws Exception {
+            setWindow(mc, false, mWindowedWidth, mWindowedHeight, mWindowedX, mWindowedY);
+        }
+
+        @Override
+        public void beforeVanillaFullscreen(@Nonnull Minecraft mc) {
+            if (mUndecorated) {
+                // the exclusive fullscreen and the window after it should be decorated
+                System.setProperty(UNDECORATED_PROPERTY, "false");
+                mUndecorated = false;
+                Display.setResizable(true);
+            }
+        }
+
+        private void rememberWindowedBounds(Minecraft mc) {
+            if (!mc.isFullScreen() && !mUndecorated && Display.isCreated()) {
+                mWindowedWidth = Display.getWidth();
+                mWindowedHeight = Display.getHeight();
+                mWindowedX = Display.getX();
+                mWindowedY = Display.getY();
+            }
+        }
+
+        @Nonnull
+        private static Rectangle getWorkArea() {
+            try {
+                // the desktop without taskbar
+                return GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            } catch (Throwable t) {
+                DisplayMode desktop = Display.getDesktopDisplayMode();
+                return new Rectangle(0, 0, desktop.getWidth(), desktop.getHeight());
+            }
+        }
+
+        private void setWindow(Minecraft mc, boolean undecorated, int width, int height, int x, int y)
+                throws Exception {
+            System.setProperty(UNDECORATED_PROPERTY, Boolean.toString(undecorated));
+            if (undecorated != mUndecorated || Display.getWidth() != width || Display.getHeight() != height) {
+                // recreates the window
+                Display.setDisplayMode(new DisplayMode(width, height));
+            }
+            mUndecorated = undecorated;
+            Display.setResizable(!undecorated);
+            // -1 means centered
+            Display.setLocation(x, y);
+            mc.resize(Display.getWidth(), Display.getHeight());
+        }
     }
 }

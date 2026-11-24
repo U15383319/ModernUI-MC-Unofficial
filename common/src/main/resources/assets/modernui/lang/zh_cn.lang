@@ -121,3 +121,4 @@ modernui.music.playlist=播放列表
 modernui.music.refresh=刷新
 modernui.music.openFolder=打开文件夹
 modernui.music.empty=将 .ogg 或 .wav 文件放入 music 文件夹，然后点击刷新。
+modernui.windowMode.maximized=最大化

@@ -339,7 +339,8 @@ public final class DevSelfTest {
         step(this::idle, () -> {
             // choose windowed borderless
             float[] item = center().getPopupItemCenterForTest(
-                    WindowModeHandler.WindowMode.WINDOWED_BORDERLESS.ordinal());
+                    java.util.Arrays.asList(WindowModeHandler.getSupportedModes())
+                            .indexOf(WindowModeHandler.WindowMode.WINDOWED_BORDERLESS));
             if (item != null) {
                 mouse("click", (int) item[0], (int) item[1]);
             }
@@ -355,6 +356,15 @@ public final class DevSelfTest {
             // F11 should go back to a decorated window
             mc.toggleFullscreen();
             logWindow("F11");
+        });
+        step(() -> mTicks > 60, () -> {
+            // decorated maximized, only supported with SDL (Cleanroom)
+            if (java.util.Arrays.asList(WindowModeHandler.getSupportedModes())
+                    .contains(WindowModeHandler.WindowMode.MAXIMIZED)) {
+                ModernUIConfig.SCREEN.windowMode = WindowModeHandler.WindowMode.MAXIMIZED;
+                ModernUIConfig.apply();
+                logWindow("MAXIMIZED");
+            }
         });
         step(() -> mTicks > 60, () -> {
             ModernUIConfig.SCREEN.windowMode = mSavedWindowMode;
