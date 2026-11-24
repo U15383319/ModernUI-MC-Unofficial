@@ -18,7 +18,7 @@
 
 package icyllis.modernui.mc.client;
 
-import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.client.ui.CenterScreen;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
@@ -32,7 +32,6 @@ import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.FMLClientHandler;
-import net.minecraftforge.fml.client.config.GuiConfig;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -140,7 +139,7 @@ public final class ClientEventHandler {
         if (OPEN_CONFIG_KEY.isPressed()) {
             final Minecraft mc = Minecraft.getMinecraft();
             if (mc.currentScreen == null) {
-                mc.displayGuiScreen(new GuiConfig(null, ModernUI.ID, "Modern UI"));
+                mc.displayGuiScreen(new CenterScreen(null));
             }
         }
     }

@@ -19,7 +19,6 @@
 package icyllis.modernui.mc.text;
 
 import icyllis.modernui.mc.ModernUI;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.GlStateManager;
@@ -40,6 +39,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import javax.imageio.ImageIO;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -99,8 +99,10 @@ public final class GlyphManager {
     private final List<Atlas> mAtlases = new ArrayList<>();
     // RGBA atlases for emoji
     private final List<Atlas> mColorAtlases = new ArrayList<>();
-    private final Int2ObjectOpenHashMap<GlyphInfo> mEmojis = new Int2ObjectOpenHashMap<>();
-    private final Long2ObjectOpenHashMap<GlyphInfo> mGlyphs = new Long2ObjectOpenHashMap<>();
+    // (size, id) -> emoji
+    private final Long2ObjectOpenHashMap<GlyphInfo> mEmojis = new Long2ObjectOpenHashMap<>();
+    // font size -> (font index, style, glyph code) -> glyph
+    private final HashMap<Float, Long2ObjectOpenHashMap<GlyphInfo>> mGlyphs = new HashMap<>();
 
     private BufferedImage mImage;
     private Graphics2D mGraphics;
@@ -142,7 +144,9 @@ public final class GlyphManager {
     @Nonnull
     public GlyphInfo lookupGlyph(@Nonnull Font font, int fontIndex, int style, int glyphCode) {
         long key = key(fontIndex, style, glyphCode);
-        GlyphInfo glyph = mGlyphs.get(key);
+        Long2ObjectOpenHashMap<GlyphInfo> glyphs = mGlyphs.computeIfAbsent(font.getSize2D(),
+                __ -> new Long2ObjectOpenHashMap<>());
+        GlyphInfo glyph = glyphs.get(key);
         if (glyph == null) {
             try {
                 glyph = rasterize(font, glyphCode);
@@ -151,7 +155,7 @@ public final class GlyphManager {
                         glyphCode, font, t);
                 glyph = GlyphInfo.EMPTY;
             }
-            mGlyphs.put(key, glyph);
+            glyphs.put(key, glyph);
         }
         return glyph;
     }
@@ -255,7 +259,8 @@ public final class GlyphManager {
      */
     @Nonnull
     public GlyphInfo lookupEmoji(@Nonnull EmojiData data, int id, int size, int offsetX, int offsetY) {
-        GlyphInfo glyph = mEmojis.get(id);
+        long key = ((long) size << 32) | (id & 0xFFFFFFFFL);
+        GlyphInfo glyph = mEmojis.get(key);
         if (glyph == null) {
             try {
                 glyph = rasterizeEmoji(data, id, size, offsetX, offsetY);
@@ -263,7 +268,7 @@ public final class GlyphManager {
                 ModernUI.LOGGER.error(ModernUI.MARKER, "Failed to load emoji {}", data.getFileName(id), t);
                 glyph = GlyphInfo.EMPTY;
             }
-            mEmojis.put(id, glyph);
+            mEmojis.put(key, glyph);
         }
         return glyph;
     }

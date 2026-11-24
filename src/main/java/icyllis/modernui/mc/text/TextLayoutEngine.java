@@ -90,23 +90,56 @@ public final class TextLayoutEngine {
 
     // the resolution level, GUI scale, 0 means not initialized
     private int mResLevel;
-    private float mFontSize;
     private boolean mFontsDirty = true;
     private boolean mCacheDirty;
 
-    // in GUI scaled pixels, relative to baseline
-    private float mUnderlineOffset;
-    private float mUnderlineThickness;
-    private float mStrikethroughOffset;
-    private float mStrikethroughThickness;
+    /**
+     * Layouts and metrics for a resolution (device pixels per GUI pixel). Vanilla text uses
+     * the default strike (the GUI scale), scaled text uses its own strike, so that glyphs are
+     * always rasterized at their actual size on screen.
+     */
+    private final class Strike {
 
-    // in device pixels
-    private int mEmojiSize;
-    private int mEmojiAdvance;
-    private int mEmojiOffsetX;
-    private int mEmojiOffsetY;
+        final float res;
+        final float fontSize;
 
-    private final HashMap<String, TextLayout> mLayoutCache = new HashMap<>();
+        // in GUI scaled pixels, relative to baseline
+        final float underlineOffset;
+        final float underlineThickness;
+        final float strikethroughOffset;
+        final float strikethroughThickness;
+
+        // in device pixels
+        final int emojiSize;
+        final int emojiAdvance;
+        final int emojiOffsetX;
+        final int emojiOffsetY;
+
+        final HashMap<String, TextLayout> cache = new HashMap<>();
+
+        Strike(float res) {
+            this.res = res;
+            fontSize = Math.max(1, Math.min(sBaseFontSize * res, 192));
+            Font font = mFontCollection.getFont(0, Font.PLAIN, fontSize);
+            LineMetrics metrics = font.getLineMetrics("Hg", mFrc);
+            underlineOffset = Math.max(Math.round(metrics.getUnderlineOffset()), 1) / res;
+            underlineThickness = Math.max(Math.round(metrics.getUnderlineThickness()), 1) / res;
+            strikethroughOffset = Math.round(metrics.getStrikethroughOffset()) / res;
+            strikethroughThickness = Math.max(Math.round(metrics.getStrikethroughThickness()), 1) / res;
+
+            // emoji are 9 pixels in a 9-pixel line for base font size 8, with 1 pixel spacing
+            float scale = sBaseFontSize / DEFAULT_BASE_FONT_SIZE * res;
+            emojiSize = Math.max(Math.round(EMOJI_SIZE * scale), 1);
+            emojiAdvance = Math.round((EMOJI_SIZE + EMOJI_SPACING) * scale);
+            emojiOffsetX = Math.round(EMOJI_SPACING * 0.5f * scale);
+            emojiOffsetY = -Math.round(EMOJI_ASCENT * scale);
+        }
+    }
+
+    private Strike mDefaultStrike;
+    // scaled strikes, res -> strike
+    private final HashMap<Float, Strike> mStrikes = new HashMap<>();
+
     private long mLastCleanup;
 
     private final Int2ObjectOpenHashMap<int[]> mObfuscatedGlyphs = new Int2ObjectOpenHashMap<>();
@@ -186,45 +219,46 @@ public final class TextLayoutEngine {
             mFontsDirty = false;
         }
         mResLevel = resLevel;
-        mFontSize = Math.max(1, Math.min(sBaseFontSize * resLevel, 96));
         // no fractional metrics means hinted (integer) advances in device space
         mFrc = new FontRenderContext(null, sAntiAliasing, !sAutoHinting);
         if (renderThread) {
             mGlyphManager.clear();
         }
         mGlyphManager.setRenderContext(mFrc, sAntiAliasing);
-        mLayoutCache.clear();
+        mStrikes.clear();
         mObfuscatedGlyphs.clear();
         mCacheDirty = false;
 
-        Font font = mFontCollection.getFont(0, Font.PLAIN, mFontSize);
-        LineMetrics metrics = font.getLineMetrics("Hg", mFrc);
-        float res = resLevel;
-        mUnderlineOffset = Math.max(Math.round(metrics.getUnderlineOffset()), 1) / res;
-        mUnderlineThickness = Math.max(Math.round(metrics.getUnderlineThickness()), 1) / res;
-        mStrikethroughOffset = Math.round(metrics.getStrikethroughOffset()) / res;
-        mStrikethroughThickness = Math.max(Math.round(metrics.getStrikethroughThickness()), 1) / res;
-
-        // emoji are 9 pixels in a 9-pixel line for base font size 8, with 1 pixel spacing
-        float scale = sBaseFontSize / DEFAULT_BASE_FONT_SIZE * res;
-        mEmojiSize = Math.max(Math.round(EMOJI_SIZE * scale), 1);
-        mEmojiAdvance = Math.round((EMOJI_SIZE + EMOJI_SPACING) * scale);
-        mEmojiOffsetX = Math.round(EMOJI_SPACING * 0.5f * scale);
-        mEmojiOffsetY = -Math.round(EMOJI_ASCENT * scale);
+        mDefaultStrike = new Strike(resLevel);
+        mStrikes.put((float) resLevel, mDefaultStrike);
         ModernUI.LOGGER.debug(ModernUI.MARKER, "Text engine reloaded, resolution level: {}, font size: {}",
-                resLevel, mFontSize);
+                resLevel, mDefaultStrike.fontSize);
     }
 
     private void cleanup(long expiredTime) {
-        if (mLayoutCache.size() > MAX_CACHE_SIZE) {
-            mLayoutCache.clear();
-            return;
-        }
-        for (Iterator<TextLayout> it = mLayoutCache.values().iterator(); it.hasNext(); ) {
-            if (it.next().mLastAccess < expiredTime) {
-                it.remove();
+        for (Iterator<Strike> strikes = mStrikes.values().iterator(); strikes.hasNext(); ) {
+            Strike strike = strikes.next();
+            if (strike.cache.size() > MAX_CACHE_SIZE) {
+                strike.cache.clear();
+            } else {
+                strike.cache.values().removeIf(layout -> layout.mLastAccess < expiredTime);
+            }
+            if (strike.cache.isEmpty() && strike != mDefaultStrike) {
+                strikes.remove();
             }
         }
+    }
+
+    @Nonnull
+    private Strike getStrike(float res) {
+        // quantize, so that similar scales share a strike
+        res = Math.max(Math.round(res * 4) / 4f, 0.25f);
+        Strike strike = mStrikes.get(res);
+        if (strike == null) {
+            strike = new Strike(res);
+            mStrikes.put(res, strike);
+        }
+        return strike;
     }
 
     /**
@@ -233,10 +267,15 @@ public final class TextLayoutEngine {
     @Nonnull
     public synchronized TextLayout lookup(@Nonnull String text) {
         ensureInitialized();
-        TextLayout layout = mLayoutCache.get(text);
+        return lookup(mDefaultStrike, text);
+    }
+
+    @Nonnull
+    private TextLayout lookup(@Nonnull Strike strike, @Nonnull String text) {
+        TextLayout layout = strike.cache.get(text);
         if (layout == null) {
-            layout = createLayout(text);
-            mLayoutCache.put(text, layout);
+            layout = createLayout(strike, text);
+            strike.cache.put(text, layout);
         }
         layout.mLastAccess = Minecraft.getSystemTime();
         return layout;
@@ -281,7 +320,7 @@ public final class TextLayoutEngine {
     }
 
     @Nonnull
-    private TextLayout createLayout(@Nonnull String text) {
+    private TextLayout createLayout(@Nonnull Strike strike, @Nonnull String text) {
         final int len = text.length();
         final float[] charAdvances = new float[len];
 
@@ -328,7 +367,7 @@ public final class TextLayoutEngine {
         float pen = 0;
         if (n > 0) {
             if (!Bidi.requiresBidi(plain, 0, n)) {
-                pen = layoutRun(plain, 0, n, false, styles, toOrig, charAdvances, glyphs, pen);
+                pen = layoutRun(strike, plain, 0, n, false, styles, toOrig, charAdvances, glyphs, pen);
             } else {
                 Bidi bidi = new Bidi(plain, 0, null, 0, n, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT);
                 int runCount = bidi.getRunCount();
@@ -341,14 +380,14 @@ public final class TextLayoutEngine {
                 Bidi.reorderVisually(levels, 0, runs, 0, runCount);
                 for (int i = 0; i < runCount; i++) {
                     int r = runs[i];
-                    pen = layoutRun(plain, bidi.getRunStart(r), bidi.getRunLimit(r),
+                    pen = layoutRun(strike, plain, bidi.getRunStart(r), bidi.getRunLimit(r),
                             (bidi.getRunLevel(r) & 1) != 0,
                             styles, toOrig, charAdvances, glyphs, pen);
                 }
             }
         }
 
-        final float invRes = 1.0f / mResLevel;
+        final float invRes = 1.0f / strike.res;
         for (int i = 0; i < len; i++) {
             charAdvances[i] *= invRes;
         }
@@ -366,7 +405,7 @@ public final class TextLayoutEngine {
      *
      * @return the new pen position
      */
-    private float layoutRun(char[] plain, int start, int limit, boolean rtl,
+    private float layoutRun(Strike strike, char[] plain, int start, int limit, boolean rtl,
                             int[] styles, int[] toOrig, float[] charAdvances,
                             GlyphList glyphs, float pen) {
         final FontCollection fonts = mFontCollection;
@@ -424,13 +463,13 @@ public final class TextLayoutEngine {
             final int fontIndex = seg[2];
             if (fontIndex == EMOJI_FONT) {
                 // seg[3] is emoji id, the advance belongs to the first char
-                charAdvances[toOrig[segBegin]] += mEmojiAdvance;
-                glyphs.add(EMOJI_FONT, seg[3], styles[segBegin], pen, mEmojiAdvance);
-                pen += mEmojiAdvance;
+                charAdvances[toOrig[segBegin]] += strike.emojiAdvance;
+                glyphs.add(EMOJI_FONT, seg[3], styles[segBegin], pen, strike.emojiAdvance);
+                pen += strike.emojiAdvance;
                 continue;
             }
             final int awtStyle = seg[3];
-            Font font = fonts.getFont(fontIndex, awtStyle, mFontSize);
+            Font font = fonts.getFont(fontIndex, awtStyle, strike.fontSize);
             GlyphVector vector = font.layoutGlyphVector(mFrc, plain, segBegin, segEnd, layoutFlags);
             int numGlyphs = vector.getNumGlyphs();
             for (int g = 0; g < numGlyphs; g++) {
@@ -449,29 +488,29 @@ public final class TextLayoutEngine {
     }
 
     @Nonnull
-    private GlyphManager.GlyphInfo lookupGlyph(int fontIndex, int flags, int glyphCode) {
+    private GlyphManager.GlyphInfo lookupGlyph(Strike strike, int fontIndex, int flags, int glyphCode) {
         if (fontIndex == EMOJI_FONT) {
             EmojiData data = EmojiData.getInstance();
             if (data == null) {
                 return GlyphManager.GlyphInfo.EMPTY;
             }
-            return mGlyphManager.lookupEmoji(data, glyphCode, mEmojiSize, mEmojiOffsetX, mEmojiOffsetY);
+            return mGlyphManager.lookupEmoji(data, glyphCode, strike.emojiSize, strike.emojiOffsetX, strike.emojiOffsetY);
         }
         if ((glyphCode & 0xFFFF) >= TextLayout.INVISIBLE_GLYPH) {
             return GlyphManager.GlyphInfo.EMPTY;
         }
         int awtStyle = toAwtStyle(flags);
-        Font font = mFontCollection.getFont(fontIndex, awtStyle, mFontSize);
+        Font font = mFontCollection.getFont(fontIndex, awtStyle, strike.fontSize);
         return mGlyphManager.lookupGlyph(font, fontIndex, awtStyle, glyphCode);
     }
 
     @Nullable
-    private GlyphManager.GlyphInfo randomObfuscatedGlyph(int fontIndex, int flags) {
+    private GlyphManager.GlyphInfo randomObfuscatedGlyph(Strike strike, int fontIndex, int flags) {
         int awtStyle = toAwtStyle(flags);
         int key = (fontIndex << 4) | awtStyle;
         int[] codes = mObfuscatedGlyphs.get(key);
         if (codes == null) {
-            Font font = mFontCollection.getFont(fontIndex, awtStyle, mFontSize);
+            Font font = mFontCollection.getFont(fontIndex, awtStyle, strike.fontSize);
             GlyphVector vector = font.createGlyphVector(mFrc, OBFUSCATED_CHARS);
             codes = vector.getGlyphCodes(0, vector.getNumGlyphs(), null);
             mObfuscatedGlyphs.put(key, codes);
@@ -479,7 +518,7 @@ public final class TextLayoutEngine {
         if (codes.length == 0) {
             return null;
         }
-        return lookupGlyph(fontIndex, flags, codes[mRandom.nextInt(codes.length)]);
+        return lookupGlyph(strike, fontIndex, flags, codes[mRandom.nextInt(codes.length)]);
     }
 
     /**
@@ -493,7 +532,80 @@ public final class TextLayoutEngine {
     public synchronized float drawText(@Nonnull String text, float x, float y,
                                        float r, float g, float b, float a,
                                        boolean shadow, int[] colorCode) {
-        final TextLayout layout = lookup(text);
+        ensureInitialized();
+        return drawText(mDefaultStrike, text, x, y, r, g, b, a, shadow, colorCode);
+    }
+
+    /**
+     * Draws a formatted string at the given scale, the glyphs are rasterized at the scaled size,
+     * so the text stays sharp. Formatting codes use the vanilla color table.
+     *
+     * @param color ARGB color, alpha 0 means opaque, like FontRenderer
+     * @param scale the text size relative to the vanilla text size (8 pixels)
+     * @return the scaled advance
+     */
+    public synchronized float drawScaledText(@Nonnull String text, float x, float y, int color,
+                                             boolean shadow, float scale) {
+        ensureInitialized();
+        if ((color & 0xFC000000) == 0) {
+            color |= 0xFF000000;
+        }
+        final Strike strike = getStrike(mResLevel * scale);
+        // the actual scale of the strike, to keep glyphs on device pixels
+        final float actualScale = strike.res / mResLevel;
+        float a = (color >>> 24) / 255.0f;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 0);
+        GlStateManager.scale(actualScale, actualScale, 1);
+        float advance;
+        if (shadow) {
+            int sc = (color & 0xFCFCFC) >> 2;
+            float offset = Math.max(Math.round(sShadowOffset * strike.res), 1) / strike.res;
+            drawText(strike, text, offset, offset,
+                    (sc >> 16 & 0xFF) / 255.0f, (sc >> 8 & 0xFF) / 255.0f, (sc & 0xFF) / 255.0f, a,
+                    true, DEFAULT_COLOR_CODES);
+        }
+        advance = drawText(strike, text, 0, 0,
+                (color >> 16 & 0xFF) / 255.0f, (color >> 8 & 0xFF) / 255.0f, (color & 0xFF) / 255.0f, a,
+                false, DEFAULT_COLOR_CODES);
+        GlStateManager.popMatrix();
+        return advance * actualScale;
+    }
+
+    /**
+     * @return the advance of the string drawn by {@link #drawScaledText}
+     */
+    public synchronized float getScaledAdvance(@Nonnull String text, float scale) {
+        ensureInitialized();
+        final Strike strike = getStrike(mResLevel * scale);
+        return lookup(strike, text).mAdvance * (strike.res / mResLevel);
+    }
+
+    // the same as vanilla FontRenderer
+    private static final int[] DEFAULT_COLOR_CODES = new int[32];
+
+    static {
+        for (int i = 0; i < 32; ++i) {
+            int j = (i >> 3 & 1) * 85;
+            int k = (i >> 2 & 1) * 170 + j;
+            int l = (i >> 1 & 1) * 170 + j;
+            int i1 = (i & 1) * 170 + j;
+            if (i == 6) {
+                k += 85;
+            }
+            if (i >= 16) {
+                k /= 4;
+                l /= 4;
+                i1 /= 4;
+            }
+            DEFAULT_COLOR_CODES[i] = (k & 255) << 16 | (l & 255) << 8 | i1 & 255;
+        }
+    }
+
+    private float drawText(@Nonnull Strike strike, @Nonnull String text, float x, float y,
+                           float r, float g, float b, float a,
+                           boolean shadow, int[] colorCode) {
+        final TextLayout layout = lookup(strike, text);
         final int count = layout.mGlyphCount;
         if (count == 0) {
             return layout.mAdvance;
@@ -502,12 +614,12 @@ public final class TextLayoutEngine {
         if (infos == null) {
             infos = new GlyphManager.GlyphInfo[count];
             for (int i = 0; i < count; i++) {
-                infos[i] = lookupGlyph(layout.mFontIndices[i], layout.mFlags[i], layout.mGlyphCodes[i]);
+                infos[i] = lookupGlyph(strike, layout.mFontIndices[i], layout.mFlags[i], layout.mGlyphCodes[i]);
             }
             layout.mGlyphInfos = infos;
         }
 
-        final float invRes = 1.0f / mResLevel;
+        final float invRes = 1.0f / strike.res;
         final float baseline = y + sBaselineOffset;
 
         final boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
@@ -530,7 +642,7 @@ public final class TextLayoutEngine {
                 continue;
             }
             if (!emoji && (flags & TextLayout.OBFUSCATED) != 0 && glyph.texture != 0) {
-                GlyphManager.GlyphInfo random = randomObfuscatedGlyph(layout.mFontIndices[i], flags);
+                GlyphManager.GlyphInfo random = randomObfuscatedGlyph(strike, layout.mFontIndices[i], flags);
                 if (random != null && random.texture != 0) {
                     glyph = random;
                 }
@@ -592,12 +704,12 @@ public final class TextLayoutEngine {
                 final float x0 = x + layout.mPositions[i];
                 final float x1 = x0 + layout.mGlyphAdvances[i];
                 if ((flags & TextLayout.UNDERLINE) != 0) {
-                    float y0 = baseline + mUnderlineOffset;
-                    rect(buffer, x0, y0, x1, y0 + mUnderlineThickness, cr, cg, cb, a);
+                    float y0 = baseline + strike.underlineOffset;
+                    rect(buffer, x0, y0, x1, y0 + strike.underlineThickness, cr, cg, cb, a);
                 }
                 if ((flags & TextLayout.STRIKETHROUGH) != 0) {
-                    float y0 = baseline + mStrikethroughOffset;
-                    rect(buffer, x0, y0, x1, y0 + mStrikethroughThickness, cr, cg, cb, a);
+                    float y0 = baseline + strike.strikethroughOffset;
+                    rect(buffer, x0, y0, x1, y0 + strike.strikethroughThickness, cr, cg, cb, a);
                 }
             }
             buffer.finishDrawing();
@@ -814,7 +926,11 @@ public final class TextLayoutEngine {
     // ---- debug info ----
 
     public synchronized int getCacheSize() {
-        return mLayoutCache.size();
+        int size = 0;
+        for (Strike strike : mStrikes.values()) {
+            size += strike.cache.size();
+        }
+        return size;
     }
 
     public synchronized int getAtlasCount() {

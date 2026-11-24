@@ -19,6 +19,14 @@
 package icyllis.modernui.mc.client;
 
 import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.ModernUIConfig;
+import icyllis.modernui.mc.client.ui.CenterScreen;
+import net.minecraftforge.common.config.Config;
+import net.minecraftforge.common.config.ConfigManager;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraft.block.BlockStandingSign;
 import net.minecraft.block.state.IBlockState;
@@ -95,6 +103,10 @@ public final class DevSelfTest {
     private String mPendingCapture;
     private boolean mDrawTooltips;
 
+    private boolean mSavedBlurEffect;
+    private int mSavedBlurRadius;
+    private String[] mSavedBackgroundColor;
+
     private boolean mPauseOnLostFocus;
     private float mMasterVolume = 1;
 
@@ -117,6 +129,12 @@ public final class DevSelfTest {
         final Minecraft mc = Minecraft.getMinecraft();
         // main menu
         step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 40, () -> capture("menu"));
+        // the settings center over the main menu, there's no world to blur
+        step(this::idle, () -> mc.displayGuiScreen(new CenterScreen(mc.currentScreen)));
+        step(() -> mTicks > 20, () -> capture("center_menu"));
+        step(this::idle, () -> typeKeys("", Keyboard.KEY_ESCAPE));
+        step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 5, () -> {
+        });
         step(this::idle, () -> {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: launching test world");
             mc.launchIntegratedServer("modernui_selftest", "Modern UI Self Test",
@@ -162,6 +180,64 @@ public final class DevSelfTest {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: GUI scale after dragging: {}",
                     mc.gameSettings.guiScale);
             mc.gameSettings.guiScale = 0;
+        });
+        // the settings center
+        step(this::idle, () -> {
+            final ModernUIConfig.Screen s = ModernUIConfig.SCREEN;
+            mSavedBlurEffect = s.blurEffect;
+            mSavedBlurRadius = s.blurRadius;
+            mSavedBackgroundColor = s.backgroundColor.clone();
+            mc.displayGuiScreen(new CenterScreen(null));
+        });
+        step(() -> mTicks > 20, () -> capture("center_screen"));
+        step(this::idle, () -> {
+            // option 3 of the screen tab is the blur effect switch
+            float[] b = center().getOptionBoundsForTest(3);
+            boolean before = ModernUIConfig.SCREEN.blurEffect;
+            mouse("click", (int) ((b[0] + b[2]) / 2), (int) ((b[1] + b[3]) / 2));
+            mouse("release", (int) ((b[0] + b[2]) / 2), (int) ((b[1] + b[3]) / 2));
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: blur effect switch {} -> {}",
+                    before, ModernUIConfig.SCREEN.blurEffect);
+            // option 5 is blur radius (2..18), drag from 25% to 75%
+            b = center().getOptionBoundsForTest(5);
+            int cy = (int) ((b[1] + b[3]) / 2);
+            mouse("click", (int) (b[4] + (b[5] - b[4]) * 0.25f), cy);
+            mouse("drag", (int) (b[4] + (b[5] - b[4]) * 0.75f), cy);
+            mouse("release", (int) (b[4] + (b[5] - b[4]) * 0.75f), cy);
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: blur radius after dragging: {}",
+                    ModernUIConfig.SCREEN.blurRadius);
+            // option 2 is background color, type a new color
+            b = center().getOptionBoundsForTest(2);
+            mouse("click", (int) (b[6] + 4), (int) ((b[1] + b[3]) / 2));
+            for (int i = 0; i < 20; i++) {
+                typeKeys("", Keyboard.KEY_BACK);
+                typeKeys("", Keyboard.KEY_DELETE);
+            }
+            typeKeys("#60102040, #90000000");
+            typeKeys("", Keyboard.KEY_RETURN);
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: background color after typing: {}",
+                    String.join(", ", ModernUIConfig.SCREEN.backgroundColor));
+        });
+        step(() -> mTicks > 10, () -> capture("center_screen_changed"));
+        step(this::idle, () -> center().selectTabForTest(1));
+        step(() -> mTicks > 10, () -> capture("center_tooltip"));
+        step(this::idle, () -> center().selectTabForTest(2));
+        step(() -> mTicks > 10, () -> capture("center_text"));
+        step(this::idle, () -> center().selectTabForTest(3));
+        step(() -> mTicks > 10, () -> capture("center_general"));
+        step(this::idle, () -> {
+            // close with escape, the config should be saved
+            typeKeys("", Keyboard.KEY_ESCAPE);
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: screen after escape: {}, saved config: {}",
+                    mc.currentScreen, readConfigLine("blurRadius"));
+            // restore
+            final ModernUIConfig.Screen s = ModernUIConfig.SCREEN;
+            s.blurEffect = mSavedBlurEffect;
+            s.blurRadius = mSavedBlurRadius;
+            s.backgroundColor = mSavedBackgroundColor;
+            ConfigManager.sync(ModernUI.ID, Config.Type.INSTANCE);
+            ModernUIConfig.apply();
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: restored config: {}", readConfigLine("blurRadius"));
         });
         // world text
         step(this::idle, () -> {
@@ -241,6 +317,53 @@ public final class DevSelfTest {
             many.append(cps(0x1F600 + i));
         }
         chat.printChatMessage(new TextComponentString(many.toString()));
+    }
+
+    private static CenterScreen center() {
+        return (CenterScreen) Minecraft.getMinecraft().currentScreen;
+    }
+
+    /**
+     * Sends a mouse event to the current screen through its protected methods, without moving the cursor.
+     */
+    private static void mouse(String action, int x, int y) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen == null) {
+            return;
+        }
+        try {
+            switch (action) {
+                case "click":
+                    ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_73864_a",
+                            void.class, int.class, int.class, int.class).invoke(mc.currentScreen, x, y, 0);
+                    break;
+                case "drag":
+                    ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_146273_a",
+                            void.class, int.class, int.class, int.class, long.class)
+                            .invoke(mc.currentScreen, x, y, 0, 100L);
+                    break;
+                default:
+                    ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_146286_b",
+                            void.class, int.class, int.class, int.class).invoke(mc.currentScreen, x, y, 0);
+                    break;
+            }
+        } catch (Exception e) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to send mouse event", e);
+        }
+    }
+
+    private static String readConfigLine(String key) {
+        File file = new File(Minecraft.getMinecraft().gameDir, "config/ModernUI/client.cfg");
+        try {
+            for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+                if (line.contains(key)) {
+                    return line.trim();
+                }
+            }
+        } catch (Exception e) {
+            return e.toString();
+        }
+        return "<missing>";
     }
 
     private static String cps(int... codePoints) {

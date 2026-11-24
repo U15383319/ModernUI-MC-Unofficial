@@ -1,0 +1,1205 @@
+/*
+ * Modern UI.
+ * Copyright (C) 2019-2026 BloCamLimb. All rights reserved.
+ *
+ * Modern UI is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * Modern UI is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with Modern UI. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package icyllis.modernui.mc.client.ui;
+
+import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.ModernUIConfig;
+import icyllis.modernui.mc.client.ColorUtil;
+import icyllis.modernui.mc.client.ScrollController;
+import icyllis.modernui.mc.text.TextLayoutEngine;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.resources.I18n;
+import net.minecraftforge.common.config.Config;
+import net.minecraftforge.common.config.ConfigManager;
+import net.minecraftforge.fml.client.config.GuiConfig;
+import net.minecraftforge.fml.client.config.GuiUtils;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
+
+/**
+ * The Modern UI settings center, styled after the original Modern UI preferences:
+ * a title, flat navigation tabs, a theme-colored divider, and categories of options
+ * with switches, sliders and input boxes. Changes are applied immediately and saved
+ * to the config file when the screen is closed.
+ */
+public class CenterScreen extends GuiScreen {
+
+    public static final int THEME_COLOR = 0xFFCDA398;
+    // more opaque than the original (0xC0), because vanilla draws chat and HUD below screens
+    public static final int BACKGROUND_COLOR = 0xE0292A2C;
+
+    private static final int TAB_NORMAL = 0xFFB4B4B4;
+    private static final int TAB_HOVERED = 0xFFE0E0E0;
+    private static final int TAB_SELECTED = 0xFFFFFFFF;
+    private static final int HOVER_BACKGROUND = 0x80A0A0A0;
+    private static final int LABEL_COLOR = 0xFFE6E6E6;
+
+    private static final int ROW_HEIGHT = 16;
+    private static final int TITLE_HEIGHT = 18;
+    private static final int CATEGORY_SPACING = 8;
+    private static final long TOOLTIP_DELAY = 500;
+
+    @Nullable
+    private final GuiScreen mParent;
+
+    private final List<Tab> mTabs = new ArrayList<>();
+    private int mSelectedTab;
+
+    private final Animation mOpenAnim = new Animation(0, 250);
+    private final Animation mContentAnim = new Animation(1, 250);
+    private final Animation mIndicatorX = new Animation(0, 200);
+    private final Animation mIndicatorWidth = new Animation(0, 200);
+
+    private final ScrollController mScroller;
+    private float mScrollY;
+    private int mContentHeight;
+
+    // layout, in GUI scaled pixels
+    private int mPanelLeft;
+    private int mPanelTop;
+    private int mPanelRight;
+    private int mPanelBottom;
+    private int mTabsTop;
+    private int mDividerY;
+    private int mContentLeft;
+    private int mContentRight;
+    private int mContentTop;
+    private int mContentBottom;
+    private int mDoneLeft;
+    private int mDoneTop;
+    private int mDoneRight;
+    private int mDoneBottom;
+
+    @Nullable
+    private Option mFocused;
+    @Nullable
+    private Option mDragging;
+    @Nullable
+    private Option mHovered;
+    private long mHoverStartMillis;
+    private final Animation mDoneHover = new Animation(0, 250);
+    private final Animation mAdvancedHover = new Animation(0, 250);
+
+    private boolean mDirty;
+
+    public CenterScreen(@Nullable GuiScreen parent) {
+        mParent = parent;
+        mScroller = new ScrollController((controller, amount) -> mScrollY = amount);
+        buildTabs();
+    }
+
+    // ---- options ----
+
+    private void buildTabs() {
+        final ModernUIConfig.Screen s = ModernUIConfig.SCREEN;
+        final ModernUIConfig.Tooltip t = ModernUIConfig.TOOLTIP;
+        final ModernUIConfig.Text x = ModernUIConfig.TEXT;
+        final ModernUIConfig.General g = ModernUIConfig.GENERAL;
+
+        Tab screen = new Tab("modernui.config.screen");
+        screen.add(new CategoryTitle("modernui.center.category.background"));
+        screen.add(new IntOption("modernui.config.screen.animationDuration", 0, 800, 50,
+                () -> s.animationDuration, v -> s.animationDuration = v));
+        screen.add(new ColorListOption("modernui.config.screen.backgroundColor",
+                () -> s.backgroundColor, v -> s.backgroundColor = v));
+        screen.add(new BooleanOption("modernui.config.screen.blurEffect",
+                () -> s.blurEffect, v -> s.blurEffect = v));
+        screen.add(new BooleanOption("modernui.config.screen.blurWithBackground",
+                () -> s.blurWithBackground, v -> s.blurWithBackground = v));
+        screen.add(new IntOption("modernui.config.screen.blurRadius", 2, 18, 1,
+                () -> s.blurRadius, v -> s.blurRadius = v));
+        screen.add(new StringListOption("modernui.config.screen.blurBlacklist",
+                () -> s.blurBlacklist, v -> s.blurBlacklist = v));
+        screen.add(new CategoryTitle("modernui.center.category.window"));
+        screen.add(new IntOption("modernui.config.screen.framerateInactive", 0, 255, 5,
+                () -> s.framerateInactive, v -> s.framerateInactive = v));
+        screen.add(new IntOption("modernui.config.screen.framerateMinimized", 0, 255, 5,
+                () -> s.framerateMinimized, v -> s.framerateMinimized = v));
+        screen.add(new DoubleOption("modernui.config.screen.masterVolumeInactive", 0, 1, 0.05, 2,
+                () -> s.masterVolumeInactive, v -> s.masterVolumeInactive = v));
+        screen.add(new DoubleOption("modernui.config.screen.masterVolumeMinimized", 0, 1, 0.05, 2,
+                () -> s.masterVolumeMinimized, v -> s.masterVolumeMinimized = v));
+        screen.add(new BooleanOption("modernui.config.screen.inventoryPause",
+                () -> s.inventoryPause, v -> s.inventoryPause = v));
+        mTabs.add(screen);
+
+        Tab tooltip = new Tab("modernui.config.tooltip");
+        tooltip.add(new CategoryTitle("modernui.center.category.tooltipStyle"));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.enable",
+                () -> t.enable, v -> t.enable = v));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.roundedShape",
+                () -> t.roundedShape, v -> t.roundedShape = v));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.centerTitle",
+                () -> t.centerTitle, v -> t.centerTitle = v));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.titleBreak",
+                () -> t.titleBreak, v -> t.titleBreak = v));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.exactPositioning",
+                () -> t.exactPositioning, v -> t.exactPositioning = v));
+        tooltip.add(new CategoryTitle("modernui.center.category.tooltipColors"));
+        tooltip.add(new ColorListOption("modernui.config.tooltip.colorFill",
+                () -> t.colorFill, v -> t.colorFill = v));
+        tooltip.add(new ColorListOption("modernui.config.tooltip.colorStroke",
+                () -> t.colorStroke, v -> t.colorStroke = v));
+        tooltip.add(new BooleanOption("modernui.config.tooltip.adaptiveColors",
+                () -> t.adaptiveColors, v -> t.adaptiveColors = v));
+        tooltip.add(new IntOption("modernui.config.tooltip.borderCycleTime", 0, 5000, 100,
+                () -> t.borderCycleTime, v -> t.borderCycleTime = v));
+        tooltip.add(new CategoryTitle("modernui.center.category.tooltipShape"));
+        tooltip.add(new DoubleOption("modernui.config.tooltip.borderWidth", 0.5, 2.5, 0.05, 2,
+                () -> t.borderWidth, v -> t.borderWidth = v));
+        tooltip.add(new DoubleOption("modernui.config.tooltip.cornerRadius", 0, 8, 0.5, 1,
+                () -> t.cornerRadius, v -> t.cornerRadius = v));
+        tooltip.add(new DoubleOption("modernui.config.tooltip.shadowRadius", 0, 32, 1, 0,
+                () -> t.shadowRadius, v -> t.shadowRadius = v));
+        tooltip.add(new DoubleOption("modernui.config.tooltip.shadowOpacity", 0, 1, 0.05, 2,
+                () -> t.shadowOpacity, v -> t.shadowOpacity = v));
+        mTabs.add(tooltip);
+
+        Tab text = new Tab("modernui.config.text");
+        text.add(new CategoryTitle("modernui.center.category.font"));
+        text.add(new BooleanOption("modernui.config.text.enable",
+                () -> x.enable, v -> x.enable = v));
+        text.add(new StringOption("modernui.config.text.firstFontFamily",
+                () -> x.firstFontFamily, v -> x.firstFontFamily = v));
+        text.add(new StringListOption("modernui.config.text.fallbackFontFamilyList",
+                () -> x.fallbackFontFamilyList, v -> x.fallbackFontFamilyList = v));
+        text.add(new StringListOption("modernui.config.text.fontRegistrationList",
+                () -> x.fontRegistrationList, v -> x.fontRegistrationList = v));
+        text.add(new BooleanOption("modernui.config.text.colorEmoji",
+                () -> x.colorEmoji, v -> x.colorEmoji = v));
+        text.add(new BooleanOption("modernui.config.text.antiAliasing",
+                () -> x.antiAliasing, v -> x.antiAliasing = v));
+        text.add(new BooleanOption("modernui.config.text.autoHinting",
+                () -> x.autoHinting, v -> x.autoHinting = v));
+        text.add(new CategoryTitle("modernui.center.category.textLayout"));
+        text.add(new DoubleOption("modernui.config.text.baseFontSize", 6.5, 9.5, 0.5, 1,
+                () -> x.baseFontSize, v -> x.baseFontSize = v));
+        text.add(new DoubleOption("modernui.config.text.baselineShift", 4, 10, 0.5, 1,
+                () -> x.baselineShift, v -> x.baselineShift = v));
+        text.add(new DoubleOption("modernui.config.text.shadowOffset", 0.2, 2, 0.1, 1,
+                () -> x.shadowOffset, v -> x.shadowOffset = v));
+        text.add(new IntOption("modernui.config.text.cacheLifespan", 2, 15, 1,
+                () -> x.cacheLifespan, v -> x.cacheLifespan = v));
+        mTabs.add(text);
+
+        Tab general = new Tab("modernui.config.general");
+        general.add(new CategoryTitle("modernui.center.category.extension"));
+        general.add(new BooleanOption("modernui.config.general.ding",
+                () -> g.ding, v -> g.ding = v));
+        general.add(new BooleanOption("modernui.config.general.zoom",
+                () -> g.zoom, v -> g.zoom = v));
+        general.add(new BooleanOption("modernui.config.general.smoothScrolling",
+                () -> g.smoothScrolling, v -> g.smoothScrolling = v));
+        general.add(new BooleanOption("modernui.config.general.textFieldUndo",
+                () -> g.textFieldUndo, v -> g.textFieldUndo = v));
+        general.add(new BooleanOption("modernui.config.general.guiScaleSlider",
+                () -> g.guiScaleSlider, v -> g.guiScaleSlider = v));
+        general.add(new BooleanOption("modernui.config.general.emojiShortcodes",
+                () -> g.emojiShortcodes, v -> g.emojiShortcodes = v));
+        mTabs.add(general);
+    }
+
+    /**
+     * Called when an option value is changed by the user.
+     */
+    private void onValueChanged() {
+        mDirty = true;
+        ModernUIConfig.apply();
+    }
+
+    // ---- screen ----
+
+    @Override
+    public void initGui() {
+        Keyboard.enableRepeatEvents(true);
+        final int panelWidth = Math.min(width - 16, 400);
+        mPanelLeft = (width - panelWidth) / 2;
+        mPanelRight = mPanelLeft + panelWidth;
+        mPanelTop = 6;
+        mPanelBottom = height - 6;
+        mTabsTop = mPanelTop + 26;
+        mDividerY = mTabsTop + 16;
+        mContentLeft = mPanelLeft + 16;
+        mContentRight = mPanelRight - 16;
+        mContentTop = mDividerY + 4;
+        mContentBottom = mPanelBottom - 24;
+        int doneWidth = 80;
+        mDoneLeft = (width - doneWidth) / 2;
+        mDoneRight = mDoneLeft + doneWidth;
+        mDoneBottom = mPanelBottom - 6;
+        mDoneTop = mDoneBottom - 14;
+        if (mOpenAnim.getTarget() == 0) {
+            mOpenAnim.animateTo(1);
+        }
+        for (Tab tab : mTabs) {
+            for (Option option : tab.options) {
+                option.init();
+            }
+        }
+        layoutContent(false);
+    }
+
+    private void layoutContent(boolean resetScroll) {
+        int y = 0;
+        for (Option option : mTabs.get(mSelectedTab).options) {
+            if (option instanceof CategoryTitle && y > 0) {
+                y += CATEGORY_SPACING;
+            }
+            option.top = y;
+            y += option.getHeight();
+        }
+        mContentHeight = y + 4;
+        float maxScroll = Math.max(0, mContentHeight - (mContentBottom - mContentTop));
+        mScroller.setMaxScroll(maxScroll);
+        if (resetScroll) {
+            mScroller.reset(0);
+            mScrollY = 0;
+        } else {
+            mScrollY = Math.min(mScrollY, maxScroll);
+            mScroller.reset(mScrollY);
+        }
+    }
+
+    private float[] computeTabBounds(int index) {
+        // left, right
+        float total = 0;
+        final int padding = 6;
+        final int gap = 10;
+        float[] widths = new float[mTabs.size()];
+        for (int i = 0; i < mTabs.size(); i++) {
+            widths[i] = fontRenderer.getStringWidth(mTabs.get(i).getName()) + padding * 2;
+            total += widths[i];
+        }
+        total += gap * (mTabs.size() - 1);
+        float left = (width - total) / 2f;
+        for (int i = 0; i < index; i++) {
+            left += widths[i] + gap;
+        }
+        return new float[]{left, left + widths[index]};
+    }
+
+    private void selectTab(int index) {
+        if (index == mSelectedTab) {
+            return;
+        }
+        commitFocused();
+        mSelectedTab = index;
+        mContentAnim.set(0);
+        mContentAnim.animateTo(1);
+        layoutContent(true);
+    }
+
+    @Override
+    public void updateScreen() {
+        for (Option option : mTabs.get(mSelectedTab).options) {
+            option.tick();
+        }
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        // background
+        if (mc.world != null) {
+            drawDefaultBackground();
+        } else {
+            ShapeRenderer.rect(0, 0, width, height, 0xFF191A1C);
+        }
+        mScroller.update(ScrollController.getElapsedTime());
+
+        final float open = mOpenAnim.get();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, (1 - open) * 12, 0);
+
+        // panel
+        ShapeRenderer.roundRect(mPanelLeft, mPanelTop, mPanelRight, mPanelBottom, 8,
+                ShapeRenderer.alpha(BACKGROUND_COLOR, open));
+
+        // title
+        String title = I18n.format("modernui.center.title");
+        drawCenteredScaledText("§l" + title, width / 2f, mPanelTop + 7, ShapeRenderer.alpha(0xFFFFFFFF, open),
+                1.5f);
+
+        // tabs
+        Option hoveredOption = null;
+        for (int i = 0; i < mTabs.size(); i++) {
+            Tab tab = mTabs.get(i);
+            float[] bounds = computeTabBounds(i);
+            boolean hovered = mouseX >= bounds[0] && mouseX < bounds[1] &&
+                    mouseY >= mTabsTop && mouseY < mTabsTop + 13;
+            tab.hover.animateTo(hovered ? 1 : 0);
+            float hover = tab.hover.get();
+            if (hover > 0) {
+                ShapeRenderer.roundRect(bounds[0], mTabsTop, bounds[1], mTabsTop + 13, 2,
+                        ShapeRenderer.alpha(HOVER_BACKGROUND, hover * open));
+            }
+            int color = i == mSelectedTab ? TAB_SELECTED : hovered ? TAB_HOVERED : TAB_NORMAL;
+            String name = tab.getName();
+            fontRenderer.drawString(name, (bounds[0] + bounds[1]) / 2f - fontRenderer.getStringWidth(name) / 2f,
+                    mTabsTop + 3, ShapeRenderer.alpha(color, Math.max(open, 0.02f)), false);
+            if (i == mSelectedTab) {
+                if (mIndicatorWidth.getTarget() == 0) {
+                    mIndicatorX.set(bounds[0]);
+                    mIndicatorWidth.set(bounds[1] - bounds[0]);
+                } else {
+                    mIndicatorX.animateTo(bounds[0]);
+                    mIndicatorWidth.animateTo(bounds[1] - bounds[0]);
+                }
+            }
+        }
+        // selected indicator
+        float ix = mIndicatorX.get();
+        ShapeRenderer.roundRect(ix + 3, mTabsTop + 13, ix + mIndicatorWidth.get() - 3, mTabsTop + 14.5f, 0.75f,
+                ShapeRenderer.alpha(THEME_COLOR, open));
+        // divider
+        ShapeRenderer.rect(mPanelLeft + 8, mDividerY, mPanelRight - 8, mDividerY + 1,
+                ShapeRenderer.alpha(THEME_COLOR, open * 0.6f));
+
+        // content
+        final float content = mContentAnim.get() * open;
+        final boolean mouseInContent = mouseY >= mContentTop && mouseY < mContentBottom;
+        beginScissor(mPanelLeft, mContentTop, mPanelRight, mContentBottom);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, (1 - mContentAnim.get()) * 8, 0);
+        final int contentWidth = mContentRight - mContentLeft;
+        for (Option option : mTabs.get(mSelectedTab).options) {
+            int y = Math.round(mContentTop + option.top - mScrollY);
+            int h = option.getHeight();
+            if (y + h < mContentTop || y > mContentBottom) {
+                option.hideWidgets();
+                continue;
+            }
+            boolean hovered = mouseInContent && mouseX >= mContentLeft - 4 && mouseX < mContentRight + 4 &&
+                    mouseY >= y && mouseY < y + h;
+            if (hovered) {
+                hoveredOption = option;
+            }
+            option.lastY = y;
+            option.draw(mContentLeft, y, contentWidth, mouseX, mouseY, hovered, content);
+        }
+        GlStateManager.popMatrix();
+        endScissor();
+
+        // scroll bar
+        float viewHeight = mContentBottom - mContentTop;
+        if (mContentHeight > viewHeight) {
+            float barHeight = Math.max(12, viewHeight * viewHeight / mContentHeight);
+            float barTop = mContentTop + (viewHeight - barHeight) * (mScrollY / (mContentHeight - viewHeight));
+            ShapeRenderer.roundRect(mPanelRight - 7, barTop, mPanelRight - 5, barTop + barHeight, 1,
+                    ShapeRenderer.alpha(0x60FFFFFF, open));
+        }
+
+        // footer
+        boolean doneHovered = mouseX >= mDoneLeft && mouseX < mDoneRight && mouseY >= mDoneTop && mouseY < mDoneBottom;
+        mDoneHover.animateTo(doneHovered ? 1 : 0);
+        ShapeRenderer.roundRect(mDoneLeft, mDoneTop, mDoneRight, mDoneBottom, 3,
+                ShapeRenderer.alpha(ColorUtil.lerpColor(mDoneHover.get(), 0x30FFFFFF, 0x60FFFFFF), open));
+        String done = I18n.format("gui.done");
+        fontRenderer.drawString(done, (mDoneLeft + mDoneRight) / 2f - fontRenderer.getStringWidth(done) / 2f,
+                mDoneTop + 3, ShapeRenderer.alpha(0xFFFFFFFF, Math.max(open, 0.02f)), false);
+        String advanced = I18n.format("modernui.center.advanced");
+        int advancedWidth = fontRenderer.getStringWidth(advanced);
+        int advancedLeft = mPanelRight - 12 - advancedWidth;
+        boolean advancedHovered = mouseX >= advancedLeft - 3 && mouseX < mPanelRight - 9 &&
+                mouseY >= mDoneTop && mouseY < mDoneBottom;
+        mAdvancedHover.animateTo(advancedHovered ? 1 : 0);
+        if (mAdvancedHover.get() > 0) {
+            ShapeRenderer.roundRect(advancedLeft - 3, mDoneTop, mPanelRight - 9, mDoneBottom, 2,
+                    ShapeRenderer.alpha(HOVER_BACKGROUND, mAdvancedHover.get() * open));
+        }
+        fontRenderer.drawString(advanced, advancedLeft, mDoneTop + 3,
+                ShapeRenderer.alpha(advancedHovered ? TAB_HOVERED : TAB_NORMAL, Math.max(open, 0.02f)), false);
+
+        GlStateManager.popMatrix();
+
+        // tooltip
+        if (hoveredOption != mHovered) {
+            mHovered = hoveredOption;
+            mHoverStartMillis = Minecraft.getSystemTime();
+        }
+        if (mHovered != null && mDragging == null && mFocused != mHovered &&
+                Minecraft.getSystemTime() - mHoverStartMillis >= TOOLTIP_DELAY) {
+            String desc = mHovered.getDescription();
+            if (desc != null) {
+                List<String> lines = new ArrayList<>();
+                lines.add(mHovered.getLabel());
+                lines.addAll(Arrays.asList(desc.split("\\\\n|\n")));
+                GuiUtils.drawHoveringText(lines, mouseX, mouseY, width, height, 220, fontRenderer);
+            }
+        }
+    }
+
+    private void drawCenteredScaledText(String text, float centerX, float y, int color, float scale) {
+        if (TextLayoutEngine.sEnabled) {
+            float w = TextLayoutEngine.INSTANCE.getScaledAdvance(text, scale);
+            TextLayoutEngine.INSTANCE.drawScaledText(text, centerX - w / 2f, y, color, false, scale);
+        } else {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(centerX, y, 0);
+            GlStateManager.scale(scale, scale, 1);
+            fontRenderer.drawString(text, -fontRenderer.getStringWidth(text) / 2f, 0, color, false);
+            GlStateManager.popMatrix();
+        }
+    }
+
+    private void beginScissor(int left, int top, int right, int bottom) {
+        ScaledResolution res = new ScaledResolution(mc);
+        int scale = res.getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(left * scale, mc.displayHeight - bottom * scale,
+                Math.max(0, (right - left) * scale), Math.max(0, (bottom - top) * scale));
+    }
+
+    private static void endScissor() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            mScroller.setMaxScroll(Math.max(0, mContentHeight - (mContentBottom - mContentTop)));
+            mScroller.scrollBy(Math.round(-wheel / 120.0f * 32));
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        if (mouseButton != 0) {
+            return;
+        }
+        // tabs
+        if (mouseY >= mTabsTop && mouseY < mTabsTop + 13) {
+            for (int i = 0; i < mTabs.size(); i++) {
+                float[] bounds = computeTabBounds(i);
+                if (mouseX >= bounds[0] && mouseX < bounds[1]) {
+                    playClickSound();
+                    selectTab(i);
+                    return;
+                }
+            }
+        }
+        // footer
+        if (mouseY >= mDoneTop && mouseY < mDoneBottom) {
+            if (mouseX >= mDoneLeft && mouseX < mDoneRight) {
+                playClickSound();
+                close();
+                return;
+            }
+            String advanced = I18n.format("modernui.center.advanced");
+            if (mouseX >= mPanelRight - 15 - fontRenderer.getStringWidth(advanced) && mouseX < mPanelRight - 9) {
+                playClickSound();
+                commitFocused();
+                saveIfDirty();
+                mc.displayGuiScreen(new GuiConfig(this, ModernUI.ID, I18n.format("modernui.center.title")));
+                return;
+            }
+        }
+        // content
+        Option clicked = null;
+        if (mouseY >= mContentTop && mouseY < mContentBottom) {
+            for (Option option : mTabs.get(mSelectedTab).options) {
+                int y = Math.round(mContentTop + option.top - mScrollY);
+                if (mouseY >= y && mouseY < y + option.getHeight()) {
+                    if (option.mouseClicked(mContentLeft, y, mContentRight - mContentLeft, mouseX, mouseY)) {
+                        clicked = option;
+                    }
+                    break;
+                }
+            }
+        }
+        if (mFocused != null && mFocused != clicked) {
+            commitFocused();
+        }
+        if (clicked != null && clicked.isFocusable()) {
+            mFocused = clicked;
+        }
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
+        if (mDragging != null) {
+            mDragging.mouseDragged(mContentLeft, mContentRight - mContentLeft, mouseX);
+        }
+    }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (mDragging != null) {
+            mDragging.mouseReleased();
+            mDragging = null;
+        }
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (mFocused != null) {
+            if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN ||
+                    keyCode == Keyboard.KEY_NUMPADENTER) {
+                commitFocused();
+                return;
+            }
+            mFocused.keyTyped(typedChar, keyCode);
+            return;
+        }
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            close();
+        }
+    }
+
+    private void commitFocused() {
+        if (mFocused != null) {
+            Option focused = mFocused;
+            mFocused = null;
+            focused.commit();
+        }
+    }
+
+    private void close() {
+        commitFocused();
+        mc.displayGuiScreen(mParent);
+    }
+
+    private void saveIfDirty() {
+        if (mDirty) {
+            mDirty = false;
+            ConfigManager.sync(ModernUI.ID, Config.Type.INSTANCE);
+            ModernUIConfig.apply();
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+        commitFocused();
+        saveIfDirty();
+    }
+
+    @Override
+    public boolean doesGuiPauseGame() {
+        return true;
+    }
+
+    private void playClickSound() {
+        mc.getSoundHandler().playSound(net.minecraft.client.audio.PositionedSoundRecord.getMasterRecord(
+                net.minecraft.init.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private void drawLabel(String text, int x, int y, int h, float alpha) {
+        fontRenderer.drawString(text, x, y + (h - 8) / 2f, ShapeRenderer.alpha(LABEL_COLOR, Math.max(alpha, 0.02f)),
+                false);
+    }
+
+    // ---- model ----
+
+    private static final class Tab {
+
+        final String key;
+        final List<Option> options = new ArrayList<>();
+        final Animation hover = new Animation(0, 250);
+
+        Tab(String key) {
+            this.key = key;
+        }
+
+        void add(Option option) {
+            options.add(option);
+        }
+
+        String getName() {
+            return I18n.format(key);
+        }
+    }
+
+    private abstract class Option {
+
+        final String key;
+        int top;
+        int lastY;
+
+        Option(String key) {
+            this.key = key;
+        }
+
+        String getLabel() {
+            return I18n.format(key);
+        }
+
+        @Nullable
+        String getDescription() {
+            String desc = key + ".tooltip";
+            return I18n.hasKey(desc) ? I18n.format(desc) : null;
+        }
+
+        int getHeight() {
+            return ROW_HEIGHT;
+        }
+
+        void init() {
+        }
+
+        void tick() {
+        }
+
+        void hideWidgets() {
+        }
+
+        abstract void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha);
+
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            return false;
+        }
+
+        void mouseDragged(int x, int w, int mouseX) {
+        }
+
+        void mouseReleased() {
+        }
+
+        boolean isFocusable() {
+            return false;
+        }
+
+        void keyTyped(char typedChar, int keyCode) {
+        }
+
+        void commit() {
+        }
+
+        void drawRowHover(int x, int y, int w, boolean hovered, Animation anim, float alpha) {
+            anim.animateTo(hovered ? 1 : 0);
+            float hover = anim.get();
+            if (hover > 0) {
+                ShapeRenderer.roundRect(x - 4, y, x + w + 4, y + getHeight(), 3,
+                        ShapeRenderer.alpha(0x18FFFFFF, hover * alpha));
+            }
+        }
+    }
+
+    private final class CategoryTitle extends Option {
+
+        CategoryTitle(String key) {
+            super(key);
+        }
+
+        @Override
+        int getHeight() {
+            return TITLE_HEIGHT;
+        }
+
+        @Nullable
+        @Override
+        String getDescription() {
+            return null;
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            fontRenderer.drawString(getLabel(), x - 2, y + 6, ShapeRenderer.alpha(THEME_COLOR, Math.max(alpha, 0.02f)),
+                    false);
+        }
+    }
+
+    private final class BooleanOption extends Option {
+
+        final BooleanSupplier getter;
+        final Consumer<Boolean> setter;
+        final Animation checked;
+        final Animation hover = new Animation(0, 250);
+
+        BooleanOption(String key, BooleanSupplier getter, Consumer<Boolean> setter) {
+            super(key);
+            this.getter = getter;
+            this.setter = setter;
+            checked = new Animation(getter.getAsBoolean() ? 1 : 0, 150);
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            drawRowHover(x, y, w, hovered, hover, alpha);
+            drawLabel(getLabel(), x, y, getHeight(), alpha);
+            checked.animateTo(getter.getAsBoolean() ? 1 : 0);
+            float p = checked.get();
+            float right = x + w;
+            float left = right - 18;
+            float cy = y + getHeight() / 2f;
+            int track = ColorUtil.lerpColor(p, 0xFF5C5C5C, THEME_COLOR);
+            ShapeRenderer.roundRect(left, cy - 4.5f, right, cy + 4.5f, 4.5f, ShapeRenderer.alpha(track, alpha));
+            ShapeRenderer.circle(left + 4.5f + p * 9, cy, 3.5f, ShapeRenderer.alpha(0xFFFFFFFF, alpha));
+        }
+
+        @Override
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            playClickSound();
+            setter.accept(!getter.getAsBoolean());
+            onValueChanged();
+            return true;
+        }
+    }
+
+    /**
+     * An input box backed by a vanilla text field, without its background.
+     */
+    private abstract class InputOption extends Option {
+
+        GuiTextField field;
+        final Animation hover = new Animation(0, 250);
+        final Animation boxHover = new Animation(0, 250);
+        // box bounds, updated when drawing
+        float boxLeft;
+        float boxRight;
+
+        InputOption(String key) {
+            super(key);
+        }
+
+        abstract int getBoxWidth(int w);
+
+        abstract String getValueText();
+
+        abstract void setValueText(String text);
+
+        int getMaxLength() {
+            return 1024;
+        }
+
+        @Override
+        void init() {
+            String text = field != null ? field.getText() : getValueText();
+            boolean focused = field != null && field.isFocused();
+            field = new GuiTextField(0, fontRenderer, 0, 0, 10, 8);
+            field.setEnableBackgroundDrawing(false);
+            field.setMaxStringLength(getMaxLength());
+            field.setText(text);
+            field.setCursorPositionZero();
+            field.setFocused(focused);
+        }
+
+        @Override
+        void tick() {
+            if (field != null) {
+                field.updateCursorCounter();
+            }
+        }
+
+        @Override
+        void hideWidgets() {
+        }
+
+        void drawBox(int boxLeftI, int y, int boxWidth, int mouseX, int mouseY, float alpha) {
+            boxLeft = boxLeftI;
+            boxRight = boxLeftI + boxWidth;
+            float cy = y + getHeight() / 2f;
+            boolean focused = field.isFocused();
+            boolean boxHovered = mouseX >= boxLeft && mouseX < boxRight && mouseY >= y && mouseY < y + getHeight();
+            boxHover.animateTo(boxHovered || focused ? 1 : 0);
+            ShapeRenderer.roundRect(boxLeft, cy - 6, boxRight, cy + 6, 2,
+                    ShapeRenderer.alpha(ColorUtil.lerpColor(boxHover.get(), 0x40000000, HOVER_BACKGROUND), alpha));
+            if (focused) {
+                ShapeRenderer.rect(boxLeft + 1, cy + 5, boxRight - 1, cy + 6, ShapeRenderer.alpha(THEME_COLOR, alpha));
+            } else if (!field.getText().equals(getValueText())) {
+                // keep in sync with outside changes
+                field.setText(getValueText());
+                field.setCursorPositionZero();
+            }
+            field.x = Math.round(boxLeft) + 3;
+            field.y = Math.round(cy - 4);
+            field.width = boxWidth - 6;
+            field.height = 8;
+            if (alpha > 0.5f) {
+                field.drawTextBox();
+            }
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            drawRowHover(x, y, w, hovered, hover, alpha);
+            drawLabel(getLabel(), x, y, getHeight(), alpha);
+            int boxWidth = getBoxWidth(w);
+            drawBox(x + w - boxWidth, y, boxWidth, mouseX, mouseY, alpha);
+        }
+
+        @Override
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            if (mouseX >= boxLeft && mouseX < boxRight) {
+                field.setFocused(true);
+                field.mouseClicked(Math.max(field.x, Math.min(mouseX, field.x + field.width - 1)), field.y, 0);
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        boolean isFocusable() {
+            return true;
+        }
+
+        @Override
+        void keyTyped(char typedChar, int keyCode) {
+            field.textboxKeyTyped(typedChar, keyCode);
+        }
+
+        @Override
+        void commit() {
+            field.setFocused(false);
+            String text = field.getText();
+            if (!text.equals(getValueText())) {
+                setValueText(text);
+                onValueChanged();
+            }
+            field.setText(getValueText());
+            field.setCursorPositionZero();
+        }
+    }
+
+    private final class StringOption extends InputOption {
+
+        final Supplier<String> getter;
+        final Consumer<String> setter;
+
+        StringOption(String key, Supplier<String> getter, Consumer<String> setter) {
+            super(key);
+            this.getter = getter;
+            this.setter = setter;
+        }
+
+        @Override
+        int getBoxWidth(int w) {
+            return Math.min(180, w / 2);
+        }
+
+        @Override
+        String getValueText() {
+            return getter.get();
+        }
+
+        @Override
+        void setValueText(String text) {
+            setter.accept(text.trim());
+        }
+    }
+
+    private class StringListOption extends InputOption {
+
+        final Supplier<String[]> getter;
+        final Consumer<String[]> setter;
+
+        StringListOption(String key, Supplier<String[]> getter, Consumer<String[]> setter) {
+            super(key);
+            this.getter = getter;
+            this.setter = setter;
+        }
+
+        @Override
+        int getBoxWidth(int w) {
+            return Math.min(180, w / 2);
+        }
+
+        @Override
+        String getValueText() {
+            return String.join(", ", getter.get());
+        }
+
+        @Override
+        void setValueText(String text) {
+            List<String> list = new ArrayList<>();
+            for (String s : text.split(",")) {
+                s = s.trim();
+                if (!s.isEmpty()) {
+                    list.add(s);
+                }
+            }
+            setter.accept(list.toArray(new String[0]));
+        }
+    }
+
+    private final class ColorListOption extends StringListOption {
+
+        ColorListOption(String key, Supplier<String[]> getter, Consumer<String[]> setter) {
+            super(key, getter, setter);
+        }
+
+        @Override
+        int getBoxWidth(int w) {
+            return Math.min(140, w / 2 - 30);
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            super.draw(x, y, w, mouseX, mouseY, hovered, alpha);
+            // color previews, left of the box
+            String[] values = getter.get();
+            float cy = y + getHeight() / 2f;
+            float right = boxLeft - 4;
+            for (int i = values.length - 1; i >= 0 && i >= values.length - 4; i--) {
+                int color;
+                try {
+                    color = ModernUIConfig.parseColor(values[i]);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                // checkerboard hint for transparency
+                ShapeRenderer.roundRect(right - 8, cy - 4, right, cy + 4, 2, ShapeRenderer.alpha(0xFFFFFFFF, alpha));
+                ShapeRenderer.roundRect(right - 8, cy - 4, right, cy + 4, 2,
+                        ShapeRenderer.alpha(0xFF000000 | color, alpha * ((color >>> 24) / 255f)));
+                right -= 10;
+            }
+        }
+    }
+
+    /**
+     * A slider with an input box, for numbers.
+     */
+    private abstract class NumberOption extends InputOption {
+
+        final double min;
+        final double max;
+        final double step;
+        // the value being dragged, NaN if not dragging
+        double dragValue = Double.NaN;
+        final Animation thumbHover = new Animation(0, 150);
+        float sliderLeft;
+        float sliderRight;
+
+        NumberOption(String key, double min, double max, double step) {
+            super(key);
+            this.min = min;
+            this.max = max;
+            this.step = step;
+        }
+
+        abstract double getValue();
+
+        abstract void setValue(double value);
+
+        abstract String format(double value);
+
+        double snap(double value) {
+            value = Math.max(min, Math.min(max, value));
+            if (step > 0) {
+                value = min + Math.round((value - min) / step) * step;
+            }
+            return Math.max(min, Math.min(max, value));
+        }
+
+        @Override
+        int getBoxWidth(int w) {
+            return 34;
+        }
+
+        @Override
+        int getMaxLength() {
+            return 8;
+        }
+
+        @Override
+        String getValueText() {
+            return format(Double.isNaN(dragValue) ? getValue() : dragValue);
+        }
+
+        @Override
+        void setValueText(String text) {
+            try {
+                setValue(snap(Double.parseDouble(text.trim())));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            super.draw(x, y, w, mouseX, mouseY, hovered, alpha);
+            sliderRight = boxLeft - 8;
+            sliderLeft = sliderRight - Math.min(100, w / 3f);
+            float cy = y + getHeight() / 2f;
+            double value = Double.isNaN(dragValue) ? getValue() : dragValue;
+            float p = (float) ((value - min) / (max - min));
+            p = Math.max(0, Math.min(p, 1));
+            float thumbX = sliderLeft + (sliderRight - sliderLeft) * p;
+            ShapeRenderer.roundRect(sliderLeft, cy - 1, sliderRight, cy + 1, 1, ShapeRenderer.alpha(0x50FFFFFF, alpha));
+            ShapeRenderer.roundRect(sliderLeft, cy - 1, thumbX, cy + 1, 1, ShapeRenderer.alpha(THEME_COLOR, alpha));
+            boolean thumbHovered = !Double.isNaN(dragValue) ||
+                    (mouseX >= sliderLeft - 4 && mouseX < sliderRight + 4 && mouseY >= cy - 5 && mouseY < cy + 5);
+            thumbHover.animateTo(thumbHovered ? 1 : 0);
+            float r = 3.5f + thumbHover.get() * 1.0f;
+            if (thumbHover.get() > 0) {
+                ShapeRenderer.circle(thumbX, cy, r + 3, ShapeRenderer.alpha(THEME_COLOR, alpha * 0.25f *
+                        thumbHover.get()));
+            }
+            ShapeRenderer.circle(thumbX, cy, r, ShapeRenderer.alpha(THEME_COLOR, alpha));
+        }
+
+        @Override
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            if (mouseX >= sliderLeft - 4 && mouseX < sliderRight + 4) {
+                commitFocusedExternal();
+                mDragging = this;
+                updateDrag(mouseX);
+                return true;
+            }
+            return super.mouseClicked(x, y, w, mouseX, mouseY);
+        }
+
+        private void updateDrag(int mouseX) {
+            float p = (mouseX - sliderLeft) / Math.max(sliderRight - sliderLeft, 1);
+            dragValue = snap(min + (max - min) * Math.max(0, Math.min(p, 1)));
+            field.setText(format(dragValue));
+        }
+
+        @Override
+        void mouseDragged(int x, int w, int mouseX) {
+            updateDrag(mouseX);
+        }
+
+        @Override
+        void mouseReleased() {
+            if (!Double.isNaN(dragValue)) {
+                double value = dragValue;
+                dragValue = Double.NaN;
+                if (value != getValue()) {
+                    setValue(value);
+                    onValueChanged();
+                }
+                field.setText(getValueText());
+            }
+        }
+
+        @Override
+        boolean isFocusable() {
+            // the slider is not focusable, only the box
+            return mDragging != this;
+        }
+    }
+
+    private void commitFocusedExternal() {
+        commitFocused();
+    }
+
+    private final class IntOption extends NumberOption {
+
+        final Supplier<Integer> getter;
+        final Consumer<Integer> setter;
+
+        IntOption(String key, int min, int max, int step, Supplier<Integer> getter, Consumer<Integer> setter) {
+            super(key, min, max, step);
+            this.getter = getter;
+            this.setter = setter;
+        }
+
+        @Override
+        double getValue() {
+            return getter.get();
+        }
+
+        @Override
+        void setValue(double value) {
+            setter.accept((int) Math.round(value));
+        }
+
+        @Override
+        String format(double value) {
+            return Integer.toString((int) Math.round(value));
+        }
+    }
+
+    private final class DoubleOption extends NumberOption {
+
+        final DoubleSupplier getter;
+        final DoubleConsumer setter;
+        final int decimals;
+
+        DoubleOption(String key, double min, double max, double step, int decimals,
+                     DoubleSupplier getter, DoubleConsumer setter) {
+            super(key, min, max, step);
+            this.getter = getter;
+            this.setter = setter;
+            this.decimals = decimals;
+        }
+
+        @Override
+        double getValue() {
+            return getter.getAsDouble();
+        }
+
+        @Override
+        void setValue(double value) {
+            setter.accept(value);
+        }
+
+        @Override
+        String format(double value) {
+            return String.format(Locale.ROOT, "%." + decimals + "f", value);
+        }
+    }
+
+    /**
+     * For self test: returns {rowLeft, rowTop, rowRight, rowBottom, sliderLeft, sliderRight, boxLeft, boxRight}
+     * of the option at the given index in the selected tab, from the last frame.
+     */
+    public float[] getOptionBoundsForTest(int index) {
+        Option option = mTabs.get(mSelectedTab).options.get(index);
+        float[] b = {mContentLeft, option.lastY, mContentRight, option.lastY + option.getHeight(), 0, 0, 0, 0};
+        if (option instanceof NumberOption) {
+            b[4] = ((NumberOption) option).sliderLeft;
+            b[5] = ((NumberOption) option).sliderRight;
+        }
+        if (option instanceof InputOption) {
+            b[6] = ((InputOption) option).boxLeft;
+            b[7] = ((InputOption) option).boxRight;
+        }
+        return b;
+    }
+
+    /**
+     * For self test.
+     */
+    public int getSelectedTab() {
+        return mSelectedTab;
+    }
+
+    /**
+     * For self test.
+     */
+    public void selectTabForTest(int index) {
+        selectTab(index);
+    }
+
+    @Nonnull
+    @Override
+    public String toString() {
+        return "CenterScreen{tab=" + mSelectedTab + "}";
+    }
+}

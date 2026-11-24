@@ -60,6 +60,8 @@ public final class ModernUIConfig {
     private ModernUIConfig() {
     }
 
+    private static String sLastTextSignature;
+
     public static final class Screen {
 
         @Config.LangKey("modernui.config.screen.animationDuration")
@@ -354,7 +356,14 @@ public final class ModernUIConfig {
         TextLayoutEngine.sAntiAliasing = x.antiAliasing;
         TextLayoutEngine.sAutoHinting = x.autoHinting;
         TextLayoutEngine.sCacheLifespan = x.cacheLifespan;
-        TextLayoutEngine.INSTANCE.markDirty();
+        // only reload fonts when text config changed
+        String signature = x.enable + "|" + x.firstFontFamily + "|" + String.join(",", x.fallbackFontFamilyList) +
+                "|" + String.join(",", x.fontRegistrationList) + "|" + x.colorEmoji + "|" + x.baseFontSize +
+                "|" + x.baselineShift + "|" + x.shadowOffset + "|" + x.antiAliasing + "|" + x.autoHinting;
+        if (!signature.equals(sLastTextSignature)) {
+            sLastTextSignature = signature;
+            TextLayoutEngine.INSTANCE.markDirty();
+        }
     }
 
     /**

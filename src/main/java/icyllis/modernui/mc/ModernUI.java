@@ -37,6 +37,7 @@ import org.apache.logging.log4j.MarkerManager;
         version = Tags.VERSION,
         clientSideOnly = true,
         acceptedMinecraftVersions = "[1.12.2]",
+        guiFactory = "icyllis.modernui.mc.client.ModernUIGuiFactory",
         dependencies = "required:mixinbooter@[8.0,);")
 public final class ModernUI {
 
