@@ -62,6 +62,7 @@ public final class ClientEventHandler {
     public static volatile boolean sInventoryPause;
     public static volatile boolean sSmoothScrolling;
     public static volatile boolean sTextFieldUndo;
+    public static volatile boolean sGuiScaleSlider;
 
     private static final ClientEventHandler INSTANCE = new ClientEventHandler();
 

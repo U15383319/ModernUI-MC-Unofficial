@@ -89,3 +89,7 @@ modernui.config.text.autoHinting=自动微调
 modernui.config.text.autoHinting.tooltip=将字形对齐到像素网格，低分辨率显示器建议开启。
 modernui.config.text.cacheLifespan=缓存时长
 modernui.config.text.cacheLifespan.tooltip=文字排版缓存的回收时间（秒）。
+modernui.config.general.guiScaleSlider=界面尺寸滑块
+modernui.config.general.guiScaleSlider.tooltip=将视频设置中的界面尺寸选项改为滑块，可选择当前窗口支持的所有缩放倍数。
+modernui.config.text.fontRegistrationList=字体注册列表
+modernui.config.text.fontRegistrationList.tooltip=额外注册的字体文件或文件夹。'resourcepacks' 和 'config/ModernUI/fonts' 文件夹中的字体也会自动注册。

@@ -75,6 +75,62 @@ public final class FontCollection {
         return sAvailableFamilies;
     }
 
+    // canonical paths of font files that have been registered
+    private static final Set<String> sRegisteredFiles = new HashSet<>();
+
+    private static boolean isFontFile(@Nonnull File file) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return file.isFile() && (name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc"));
+    }
+
+    /**
+     * Registers font files to the local graphics environment, then their families can be
+     * referenced by name. Directories are scanned (not recursively).
+     */
+    public static synchronized void registerFonts(@Nonnull List<File> sources) {
+        List<File> files = new ArrayList<>();
+        for (File source : sources) {
+            if (source.isDirectory()) {
+                File[] children = source.listFiles();
+                if (children != null) {
+                    for (File child : children) {
+                        if (isFontFile(child)) {
+                            files.add(child);
+                        }
+                    }
+                }
+            } else if (isFontFile(source)) {
+                files.add(source);
+            }
+        }
+        if (files.isEmpty()) {
+            return;
+        }
+        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        Set<String> available = getAvailableFamilies();
+        for (File file : files) {
+            String path;
+            try {
+                path = file.getCanonicalPath();
+            } catch (Exception e) {
+                path = file.getAbsolutePath();
+            }
+            if (!sRegisteredFiles.add(path)) {
+                continue;
+            }
+            try {
+                Font font = Font.createFont(Font.TRUETYPE_FONT, file);
+                ge.registerFont(font);
+                String family = font.getFamily(Locale.ROOT);
+                available.add(family.toLowerCase(Locale.ROOT));
+                available.add(font.getFamily().toLowerCase(Locale.ROOT));
+                ModernUI.LOGGER.info(ModernUI.MARKER, "Registered font family \"{}\" from {}", family, path);
+            } catch (Exception e) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to register font file {}", path, e);
+            }
+        }
+    }
+
     /**
      * Creates a font collection from family names or font file paths, missing fonts are skipped.
      */

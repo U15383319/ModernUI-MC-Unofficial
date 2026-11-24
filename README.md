@@ -21,19 +21,24 @@
 | 物品栏暂停 | 可选：打开物品栏时暂停单人游戏 |
 | 输入框撤销/重做 | 所有 `GuiTextField` 支持 Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z，连续输入会合并 |
 | 文字引擎 | 用 TrueType/OpenType 字体替换原版像素字体：按界面缩放的实际分辨率光栅化、抗锯齿；逐字符字体回退（中日韩文字等）；双向文本与阿拉伯文字形；支持全部 `§` 格式代码（颜色、粗体、斜体、下划线、删除线、乱码）；排版结果缓存 |
+| Unicode 断行 | 自动换行（提示框、书本、聊天栏、告示牌）遵循 Unicode 断行规则：中日韩文字可在字与字之间换行，标点不会出现在行首；聊天栏换行后的行首不再有多余空格 |
+| 界面尺寸滑块 | 视频设置中的"界面尺寸"改为滑块，可选当前窗口支持的所有缩放倍数（自动、1、2、3、4…） |
+| 额外字体注册 | 自动注册 `resourcepacks` 和 `config/ModernUI/fonts` 文件夹中的 TTF/OTF 字体，也可在配置中指定字体文件或文件夹，之后即可在字体列表中按名称使用 |
 
 文字引擎只作用于 `Minecraft.fontRenderer`，附魔台的标准银河字母和 Forge 加载界面不受影响。
 字体默认依次尝试 Source Han Sans CN Medium、Noto Sans、Segoe UI、San Francisco、Open Sans、
 Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过，最后回退到 Java 的 SansSerif。
+1.12.2 没有 JSON 字体定义，因此资源包里的字体以"放进文件夹注册"的方式支持；
+TTC 字体集合在 Java 8 上只能注册第一个字体。
 
 配置文件位于 `config/ModernUI/client.cfg`，也可以在模组列表中点击 Config，
 或在游戏中按 **Ctrl+K** 打开设置界面。
 
 ## 尚未移植
 
-- 文字引擎的高级部分：彩色 Emoji、SDF 世界文字渲染、Unicode 断行规则、资源包字体与位图字体
+- 文字引擎的高级部分：彩色 Emoji、SDF 世界文字渲染、位图字体
 - ModernUI 风格的设置中心界面（目前使用 Forge 自动生成的配置界面）
-- GUI 缩放滑块、无边框全屏窗口模式、Emoji 短代码、本地音乐播放器
+- 无边框全屏窗口模式、Emoji 短代码、本地音乐播放器
 - ModernUI 框架本身（View 系统等），计划在 Cleanroom 版本中提供
 
 ## 构建与运行
@@ -48,7 +53,8 @@ Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过�
 运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
 
 开发自检：加上 `-Dmodernui.dev.selfTest=true` 启动客户端，会自动创建测试世界、
-在聊天栏输出格式化文本与多语言文字、打开物品栏与暂停菜单、绘制示例提示框、
+在聊天栏输出格式化文本与多语言文字（含中文断行）、打开物品栏、暂停菜单与视频设置
+（并拖动界面尺寸滑块）、绘制示例提示框、
 放置告示牌与带名牌的盔甲架（并截取原版字体的对照图）、打开 F3 调试界面、
 切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `run/screenshots/` 后退出：
 

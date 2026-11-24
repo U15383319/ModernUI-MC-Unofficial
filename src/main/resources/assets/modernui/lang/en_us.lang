@@ -89,3 +89,7 @@ modernui.config.text.autoHinting=Auto Hinting
 modernui.config.text.autoHinting.tooltip=Align glyphs to the pixel grid. Enable if on low-res monitor.
 modernui.config.text.cacheLifespan=Cache Lifespan
 modernui.config.text.cacheLifespan.tooltip=Recycle time of text layout cache in seconds.
+modernui.config.general.guiScaleSlider=GUI Scale Slider
+modernui.config.general.guiScaleSlider.tooltip=Change the GUI scale option in video settings to a slider covering every available scale.
+modernui.config.text.fontRegistrationList=Font Registration List
+modernui.config.text.fontRegistrationList.tooltip=Additional font files or directories to register. Fonts in 'resourcepacks' and 'config/ModernUI/fonts' are registered too.

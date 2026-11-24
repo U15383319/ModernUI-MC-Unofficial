@@ -26,7 +26,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiNewChat;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiListExtended;
+import net.minecraft.client.gui.GuiOptionsRowList;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiVideoSettings;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.init.Blocks;
@@ -114,6 +122,17 @@ public final class DevSelfTest {
             mc.displayGuiScreen(new GuiIngameMenu());
         });
         step(() -> mTicks > 30, () -> capture("pause"));
+        // video settings with the GUI scale slider
+        step(this::idle, () -> mc.displayGuiScreen(new GuiVideoSettings(new GuiIngameMenu(), mc.gameSettings)));
+        step(() -> mTicks > 30, () -> capture("video"));
+        // drag the slider to GUI scale 1, the screen should re-layout
+        step(this::idle, () -> dragGuiScaleSlider(1));
+        step(() -> mTicks > 10, () -> capture("video_scale1"));
+        step(this::idle, () -> {
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: GUI scale after dragging: {}",
+                    mc.gameSettings.guiScale);
+            mc.gameSettings.guiScale = 0;
+        });
         // world text
         step(this::idle, () -> {
             mc.displayGuiScreen(null);
@@ -171,6 +190,12 @@ public final class DevSelfTest {
                 "The quick brown fox jumps over the lazy dog. 0123456789 " +
                         "This line is long enough to be wrapped by the chat width, " +
                         "so we can check the line breaking of the text engine."));
+        chat.printChatMessage(new TextComponentString(
+                "§e中文换行测试：这是一段没有空格" +
+                        "的中文句子，它应该在字与字之间" +
+                        "换行，并且逗号、句号不会出现在" +
+                        "行首。Mixed 中英文 text 混排也应该正常" +
+                        "断行。"));
     }
 
     /**
@@ -217,6 +242,63 @@ public final class DevSelfTest {
             }
             sign.markDirty();
             world.notifyBlockUpdate(pos, state, state, 3);
+        }
+    }
+
+    /**
+     * Finds the GUI scale slider in the current video settings screen by reflection (by type, so it
+     * works in both deobfuscated and obfuscated environments), and clicks it at the given value.
+     */
+    private static void dragGuiScaleSlider(int value) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (!(mc.currentScreen instanceof GuiVideoSettings)) {
+            return;
+        }
+        try {
+            GuiScreen screen = mc.currentScreen;
+            GuiOptionsRowList list = null;
+            for (Field field : GuiVideoSettings.class.getDeclaredFields()) {
+                if (GuiListExtended.class.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    Object fieldValue = field.get(screen);
+                    if (fieldValue instanceof GuiOptionsRowList) {
+                        list = (GuiOptionsRowList) fieldValue;
+                    }
+                }
+            }
+            GuiScaleSlider slider = null;
+            for (int i = 0; list != null && slider == null; i++) {
+                GuiOptionsRowList.Row row;
+                try {
+                    row = list.getListEntry(i);
+                } catch (IndexOutOfBoundsException e) {
+                    break;
+                }
+                for (Field field : GuiOptionsRowList.Row.class.getDeclaredFields()) {
+                    if (field.getType() == GuiButton.class) {
+                        field.setAccessible(true);
+                        Object button = field.get(row);
+                        if (button instanceof GuiScaleSlider) {
+                            slider = (GuiScaleSlider) button;
+                        }
+                    }
+                }
+            }
+            if (slider == null) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: GUI scale slider not found");
+                return;
+            }
+            int max = GuiScaleSlider.computeMaxScale(mc);
+            int mouseX = slider.x + 4 + Math.round((slider.width - 8) * (float) value / max);
+            int mouseY = slider.y + slider.height / 2;
+            Method clicked = ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_73864_a",
+                    void.class, int.class, int.class, int.class);
+            Method released = ObfuscationReflectionHelper.findMethod(GuiScreen.class, "func_146286_b",
+                    void.class, int.class, int.class, int.class);
+            clicked.invoke(screen, mouseX, mouseY, 0);
+            released.invoke(screen, mouseX, mouseY, 0);
+        } catch (Exception e) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to drag GUI scale slider", e);
         }
     }
 

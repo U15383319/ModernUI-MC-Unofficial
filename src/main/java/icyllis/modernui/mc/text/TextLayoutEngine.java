@@ -34,12 +34,15 @@ import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.font.LineMetrics;
+import java.io.File;
 import java.text.Bidi;
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -59,6 +62,7 @@ public final class TextLayoutEngine {
     public static volatile boolean sEnabled = true;
     public static volatile String sFirstFontFamily = "Source Han Sans CN Medium";
     public static volatile String[] sFallbackFontFamilyList = new String[0];
+    public static volatile String[] sFontRegistrationList = new String[0];
     public static volatile float sBaseFontSize = DEFAULT_BASE_FONT_SIZE;
     public static volatile float sBaselineOffset = STANDARD_BASELINE_OFFSET;
     public static volatile float sShadowOffset = 0.8f;
@@ -92,6 +96,8 @@ public final class TextLayoutEngine {
 
     private final Int2ObjectOpenHashMap<int[]> mObfuscatedGlyphs = new Int2ObjectOpenHashMap<>();
     private final Random mRandom = new Random();
+
+    private final BreakIterator mLineBreaker = BreakIterator.getLineInstance(Locale.ROOT);
 
     private final BufferBuilder mBuffer = new BufferBuilder(2048);
     private final WorldVertexBufferUploader mUploader = new WorldVertexBufferUploader();
@@ -146,6 +152,21 @@ public final class TextLayoutEngine {
             if (fallbacks != null) {
                 families.addAll(Arrays.asList(fallbacks));
             }
+            List<File> sources = new ArrayList<>();
+            String[] registrations = sFontRegistrationList;
+            if (registrations != null) {
+                for (String path : registrations) {
+                    if (path != null && !path.trim().isEmpty()) {
+                        sources.add(new File(path.trim()));
+                    }
+                }
+            }
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null && mc.gameDir != null) {
+                sources.add(new File(mc.gameDir, "resourcepacks"));
+                sources.add(new File(mc.gameDir, "config/" + ModernUI.NAME_CPT + "/fonts"));
+            }
+            FontCollection.registerFonts(sources);
             mFontCollection = FontCollection.create(families);
             mFontsDirty = false;
         }
@@ -617,15 +638,11 @@ public final class TextLayoutEngine {
         final float[] advances = lookup(str).mCharAdvances;
         float width = 0;
         int k = 0;
-        int lastSpace = -1;
         for (; k < len; ++k) {
             char c = str.charAt(k);
             if (c == '\n') {
-                lastSpace = k;
-                break;
-            }
-            if (c == ' ') {
-                lastSpace = k;
+                // break at the new line, the caller skips it
+                return k;
             }
             if (c == '§' && k < len - 1) {
                 ++k;
@@ -636,8 +653,14 @@ public final class TextLayoutEngine {
                 break;
             }
         }
-        if (k != len && lastSpace != -1 && lastSpace < k) {
-            return lastSpace;
+        if (k == len) {
+            return k;
+        }
+        // overflow at k, find the last line break opportunity (Unicode line breaking rules)
+        int breakIndex = findLineBreak(str, k);
+        if (breakIndex > 0) {
+            // the caller skips a space at the returned index
+            return str.charAt(breakIndex - 1) == ' ' ? breakIndex - 1 : breakIndex;
         }
         // don't break a surrogate pair
         if (k > 0 && k < len && Character.isLowSurrogate(str.charAt(k))) {
@@ -648,6 +671,39 @@ public final class TextLayoutEngine {
             k = Character.charCount(str.codePointAt(0));
         }
         return k;
+    }
+
+    /**
+     * Finds the last line break opportunity at or before the given index, according to the
+     * Unicode line breaking rules. Whitespace after the index is allowed to hang at the end
+     * of the line. A break is never placed between a section sign and its formatting code.
+     *
+     * @param text  the text, may contain formatting codes
+     * @param limit the index of the first char that doesn't fit
+     * @return the index where the next line starts, or -1 if there's no break opportunity
+     */
+    public synchronized int findLineBreak(@Nonnull String text, int limit) {
+        final int len = text.length();
+        if (limit <= 0) {
+            return -1;
+        }
+        // trailing whitespace can hang
+        while (limit < len && Character.isWhitespace(text.charAt(limit)) && text.charAt(limit) != '\n') {
+            limit++;
+        }
+        if (limit >= len) {
+            return len;
+        }
+        final BreakIterator breaker = mLineBreaker;
+        breaker.setText(text);
+        int b = breaker.isBoundary(limit) ? limit : breaker.preceding(limit);
+        while (b != BreakIterator.DONE && b > 0) {
+            if (text.charAt(b - 1) != '§') {
+                return b;
+            }
+            b = breaker.preceding(b);
+        }
+        return -1;
     }
 
     // ---- debug info ----

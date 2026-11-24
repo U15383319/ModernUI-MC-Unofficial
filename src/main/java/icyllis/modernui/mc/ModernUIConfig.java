@@ -221,6 +221,12 @@ public final class ModernUIConfig {
         @Config.LangKey("modernui.config.general.textFieldUndo")
         @Config.Comment("Enable undo (Ctrl+Z) and redo (Ctrl+Y, Ctrl+Shift+Z) in all text fields.")
         public boolean textFieldUndo = true;
+
+        @Config.LangKey("modernui.config.general.guiScaleSlider")
+        @Config.Comment({
+                "Change the GUI scale option in video settings to a slider,",
+                "which covers every scale available for the window size (Auto, 1, 2, 3, 4...)."})
+        public boolean guiScaleSlider = true;
     }
 
     public static final class Text {
@@ -244,6 +250,14 @@ public final class ModernUIConfig {
         public String[] fallbackFontFamilyList = {
                 "Noto Sans", "Segoe UI", "San Francisco", "Open Sans",
                 "Microsoft YaHei UI", "SimHei", "STHeiti", "Segoe UI Symbol"};
+
+        @Config.LangKey("modernui.config.text.fontRegistrationList")
+        @Config.Comment({
+                "A list of additional font files (or directories) to register, for instance: C:/Fonts",
+                "Registered font families can be used in firstFontFamily and fallbackFontFamilyList by name.",
+                "Font files in the 'resourcepacks' and 'config/ModernUI/fonts' directories are registered too.",
+                "For TrueType/OpenType collections, only the first font family will be registered."})
+        public String[] fontRegistrationList = {};
 
         @Config.LangKey("modernui.config.text.baseFontSize")
         @Config.Comment("Control base font size, in GUI scaled pixels. The default and vanilla value is 8.")
@@ -315,11 +329,13 @@ public final class ModernUIConfig {
         ClientEventHandler.sZoom = g.zoom;
         ClientEventHandler.sSmoothScrolling = g.smoothScrolling;
         ClientEventHandler.sTextFieldUndo = g.textFieldUndo;
+        ClientEventHandler.sGuiScaleSlider = g.guiScaleSlider;
 
         final Text x = TEXT;
         TextLayoutEngine.sEnabled = x.enable;
         TextLayoutEngine.sFirstFontFamily = x.firstFontFamily;
         TextLayoutEngine.sFallbackFontFamilyList = x.fallbackFontFamilyList.clone();
+        TextLayoutEngine.sFontRegistrationList = x.fontRegistrationList.clone();
         TextLayoutEngine.sBaseFontSize = (float) x.baseFontSize;
         TextLayoutEngine.sBaselineOffset = (float) x.baselineShift;
         TextLayoutEngine.sShadowOffset = (float) x.shadowOffset;

@@ -11,10 +11,12 @@
 		"AccessShaderGroup",
 		"AccessSoundHandler",
 		"MixinFontRenderer",
+		"MixinGuiOptionsRowList",
 		"MixinGuiScreen",
 		"MixinGuiScrollingList",
 		"MixinGuiSlot",
 		"MixinGuiTextField",
+		"MixinGuiUtilRenderComponents",
 		"MixinInventoryEffectRenderer",
 		"MixinMinecraft"
 	],
