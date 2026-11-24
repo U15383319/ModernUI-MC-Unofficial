@@ -18,11 +18,13 @@
 
 package icyllis.modernui.mc.client;
 
+import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.client.ui.CenterScreen;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.init.SoundEvents;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
@@ -140,7 +142,12 @@ public final class ClientEventHandler {
         if (OPEN_CONFIG_KEY.isPressed()) {
             final Minecraft mc = Minecraft.getMinecraft();
             if (mc.currentScreen == null) {
-                mc.displayGuiScreen(new CenterScreen(null));
+                // Ctrl+Shift+K opens the framework demo when the framework is available (Cleanroom)
+                if (GuiScreen.isShiftKeyDown() && ModernUI.sFrameworkScreenFactory != null) {
+                    mc.displayGuiScreen(ModernUI.sFrameworkScreenFactory.apply(null));
+                } else {
+                    mc.displayGuiScreen(new CenterScreen(null));
+                }
             }
         }
     }

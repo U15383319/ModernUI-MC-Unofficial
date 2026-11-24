@@ -19,6 +19,10 @@
 package icyllis.modernui.mc.cleanroom;
 
 import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.cleanroom.ui.FrameworkDemo;
+import icyllis.modernui.mc.cleanroom.ui.FrameworkSelfTest;
+import icyllis.modernui.mc.cleanroom.ui.MuiScreen;
+import icyllis.modernui.mc.cleanroom.ui.UIManager;
 import icyllis.modernui.mc.client.WindowModeHandler;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.event.ConfigChangedEvent;
@@ -26,6 +30,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 /**
  * The mod entry for Cleanroom (Minecraft 1.12.2 on modern Java and LWJGL 3).
@@ -49,6 +54,23 @@ public final class ModernUICleanroom {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         ModernUI.onInit("Cleanroom");
+        // the Modern UI framework needs Java 17+ and LWJGL 3, which Cleanroom provides
+        if (UIManager.initialize()) {
+            ModernUI.sFrameworkScreenFactory = previous -> new MuiScreen(previous, FrameworkDemo::create);
+        }
+        FrameworkSelfTest.registerIfEnabled();
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        UIManager manager = UIManager.getInstance();
+        if (manager != null) {
+            if (event.phase == TickEvent.Phase.START) {
+                manager.onRenderTickStart();
+            } else {
+                manager.onRenderTickEnd();
+            }
+        }
     }
 
     @SubscribeEvent

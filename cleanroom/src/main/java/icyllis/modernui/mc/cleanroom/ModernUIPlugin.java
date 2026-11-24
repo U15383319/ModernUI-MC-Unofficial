@@ -22,7 +22,7 @@ import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 import zone.rong.mixinbooter.IEarlyMixinLoader;
 
 import javax.annotation.Nullable;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -37,7 +37,8 @@ public final class ModernUIPlugin implements IFMLLoadingPlugin, IEarlyMixinLoade
 
     @Override
     public List<String> getMixinConfigs() {
-        return Collections.singletonList("mixins.modernui.json");
+        // the second config patches the Modern UI framework, which runs only on Cleanroom
+        return Arrays.asList("mixins.modernui.json", "mixins.modernui.cleanroom.json");
     }
 
     @Override

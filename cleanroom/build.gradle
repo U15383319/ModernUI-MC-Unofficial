@@ -71,7 +71,23 @@ repositories {
     }
 }
 
+configurations {
+    // libraries bundled into the mod jar: the Modern UI framework and Arc3D
+    shade
+    implementation.extendsFrom shade
+}
+
 dependencies {
+    // Modern UI framework (View system) and Arc3D, on Maven Central.
+    // fastutil, ICU4J, SLF4J and LWJGL are provided by Cleanroom in compatible versions
+    // bundled into the mod jar, see 'jar' below
+    shade("dev.icyllis:modernui-core:${modernui_core_version}") {
+        exclude group: 'it.unimi.dsi'
+        exclude group: 'com.ibm.icu'
+        exclude group: 'org.slf4j'
+    }
+    // only for GLFW key constants (inlined), the GLFW calls of the framework are replaced by mixins
+    compileOnly "org.lwjgl:lwjgl-glfw:${lwjgl_glfw_version}"
     implementation cleanroom.userdev(cleanroom_version) {
         accessTransformers.from(accessTransformerNames.collect { "src/main/resources/META-INF/$it" })
     }
@@ -105,6 +121,11 @@ tokenEnvoy {
 }
 
 jar {
+    from({ configurations.shade.collect { it.isDirectory() ? it : zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA',
+                'META-INF/versions/**', 'module-info.class'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
         if (accessTransformerNames) {
             attributes 'FMLAT': accessTransformerNames.join(' ')
@@ -129,4 +150,9 @@ tasks.matching { it.name in ['clearSkiesCheck', 'formatJavaCheck'] }.configureEa
 // TODO: fundamental Foundation issue
 tasks.withType(JavaExec).configureEach {
     systemProperty 'foundation.loadsall', 'true'
+}
+
+// mixin @Overwrite methods require the @reason tag, which javadoc doesn't know
+tasks.named('javadoc', Javadoc) {
+    exclude '**/mixin/**'
 }

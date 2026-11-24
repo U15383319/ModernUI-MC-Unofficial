@@ -84,7 +84,8 @@ public abstract class MixinGuiScrollingList implements ScrollController.IListene
         return wheel;
     }
 
-    @Inject(method = "drawScreen", at = @At("HEAD"))
+    // Cleanroom adds an overload drawScreen(II)V
+    @Inject(method = "drawScreen(IIF)V", at = @At("HEAD"))
     private void onDrawScreen(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         ScrollController controller = modernUI$scrollController;
         if (controller != null) {

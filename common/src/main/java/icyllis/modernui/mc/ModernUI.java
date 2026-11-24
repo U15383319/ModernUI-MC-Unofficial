@@ -19,12 +19,16 @@
 package icyllis.modernui.mc;
 
 import icyllis.modernui.mc.client.ClientEventHandler;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
+
+import javax.annotation.Nullable;
+import java.util.function.Function;
 
 /**
  * Constants and lifecycle shared by all loaders (Forge and Cleanroom). The {@code @Mod} class
@@ -37,6 +41,13 @@ public final class ModernUI {
 
     public static final Logger LOGGER = LogManager.getLogger(NAME_CPT);
     public static final Marker MARKER = MarkerManager.getMarker("Core");
+
+    /**
+     * Creates a screen made of Modern UI framework views, from the previous screen.
+     * Only available on Cleanroom, where the framework can run; null otherwise.
+     */
+    @Nullable
+    public static volatile Function<GuiScreen, GuiScreen> sFrameworkScreenFactory;
 
     private ModernUI() {
     }

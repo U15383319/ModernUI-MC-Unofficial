@@ -15,7 +15,7 @@
 |---|---|
 | `common/` | 两个版本共用的源码与资源（必须兼容 Java 8），不单独构建 |
 | `forge/` | 普通 Forge 1.12.2 版（Java 8 + LWJGL2，ForgeDevEnv 模板，依赖 MixinBooter），把 `common/` 作为额外源码目录编译 |
-| `cleanroom/` | Cleanroom 版（Java 25 + LWJGL3/SDL3，Cleanroom 官方模组模板）。目前与 Forge 版功能相同，窗口模式改用 SDL 实现并额外支持"最大化（带边框）"；后续将接入 ModernUI 框架 |
+| `cleanroom/` | Cleanroom 版（Java 25 + LWJGL3/SDL3，Cleanroom 官方模组模板）。包含 Forge 版的全部功能，窗口模式改用 SDL 实现并额外支持"最大化（带边框）"；另外接入了真正的 ModernUI 框架（见下文） |
 
 ## 已实现的功能
 
@@ -40,6 +40,18 @@
 | 界面尺寸滑块 | 视频设置中的"界面尺寸"改为滑块，可选当前窗口支持的所有缩放倍数（自动、1、2、3、4…） |
 | 额外字体注册 | 自动注册 `resourcepacks` 和 `config/ModernUI/fonts` 文件夹中的 TTF/OTF 字体，也可在配置中指定字体文件或文件夹，之后即可在字体列表中按名称使用 |
 
+## ModernUI 框架（仅 Cleanroom 版）
+
+Cleanroom 版内置了原版使用的 ModernUI 框架（modernui-core 3.13.0 + Arc3D，打包进模组 jar），
+可以直接使用框架的 View 系统（`TextView`、`Button`、`Switch`、`SeekBar`、`EditText` 等控件、布局、动画、主题）：
+
+- 视图运行在独立的 UI 线程上，绘制命令录制到 Arc3D Granite 表面，由游戏渲染线程提交并叠加到画面上
+- 鼠标（移动、按键、滚轮）与键盘（按键、字符输入）事件转发给视图；支持复制粘贴、文本/手形光标
+- 框架原本依赖 GLFW 创建窗口和计时，Cleanroom 使用 SDL3，因此用 Mixin 替换了框架中这部分代码，运行时不需要 GLFW
+- `MuiScreen` 是承载框架视图的 1.12.2 界面；在游戏中按 **Ctrl+Shift+K** 可以打开一个框架控件演示页
+
+设置中心等界面目前仍是两个版本共用的原生实现，尚未改写为框架视图。
+
 文字引擎只作用于 `Minecraft.fontRenderer`，附魔台的标准银河字母和 Forge 加载界面不受影响。
 字体默认依次尝试 Source Han Sans CN Medium、Noto Sans、Segoe UI、San Francisco、Open Sans、
 Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过，最后回退到 Java 的 SansSerif。
@@ -53,7 +65,8 @@ TTC 字体集合在 Java 8 上只能注册第一个字体。
 
 - 文字引擎的高级部分：SDF 世界文字渲染、位图字体
 - 窗口模式中的"最大化（带边框）"（LWJGL2 没有最大化接口）；音乐播放器的 MP3/FLAC 格式与系统文件选择框
-- ModernUI 框架本身（View 系统等），计划在 Cleanroom 版本中提供
+- Forge 版不包含 ModernUI 框架（需要 Java 17+ 与 LWJGL3），框架只在 Cleanroom 版中提供
+- Cleanroom 版的设置中心尚未改用框架视图实现；框架的 Emoji 字体与自定义字体尚未接入（框架内文字使用系统字体）
 
 ## 构建与运行
 
@@ -84,6 +97,13 @@ cd cleanroom
 
 ```
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.forge.ModernUIPlugin -Dmodernui.dev.selfTest=true"
+```
+
+Cleanroom 版的框架自检（打开模组列表与框架演示页，模拟点击、拖动、输入、复制，截图后退出；
+会暂时使用系统剪贴板，结束时恢复）：
+
+```
+./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.cleanroom.ModernUIPlugin -Dmodernui.dev.frameworkTest=true"
 ```
 
 ## 许可证
