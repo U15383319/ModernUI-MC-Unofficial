@@ -43,15 +43,18 @@ import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.resources.TypedValue;
 import icyllis.modernui.text.Editable;
 import icyllis.modernui.text.Selection;
+import icyllis.modernui.text.Typeface;
 import icyllis.modernui.util.DisplayMetrics;
 import icyllis.modernui.view.KeyEvent;
 import icyllis.modernui.view.MotionEvent;
 import icyllis.modernui.view.PointerIcon;
 import icyllis.modernui.view.View;
+import icyllis.modernui.view.ViewGroup;
 import icyllis.modernui.view.ViewRoot;
 import icyllis.modernui.view.WindowGroup;
 import icyllis.modernui.view.WindowManager;
 import icyllis.modernui.widget.EditText;
+import icyllis.modernui.widget.TextView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
@@ -268,6 +271,30 @@ public final class UIManager {
                 Core.postOnMainThread(onClosed);
             }
         });
+    }
+
+    /**
+     * Applies the typeface to the text views shown, after the fonts are reloaded.
+     */
+    public void refreshTypeface(@Nonnull Typeface typeface) {
+        post(() -> {
+            if (mDecor != null) {
+                refreshTypeface(mDecor, typeface);
+                mDecor.requestLayout();
+                mDecor.invalidate();
+            }
+        });
+    }
+
+    private static void refreshTypeface(@Nonnull View view, @Nonnull Typeface typeface) {
+        if (view instanceof TextView text) {
+            text.setTypeface(typeface);
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                refreshTypeface(group.getChildAt(i), typeface);
+            }
+        }
     }
 
     // ---- input, main thread ----
@@ -493,6 +520,12 @@ public final class UIManager {
         MuiContext() {
             // the framework defaults to the light theme, Minecraft screens are dark
             setTheme(R.style.Theme_Material3_Dark);
+        }
+
+        @Nonnull
+        @Override
+        protected Typeface onGetSelectedTypeface() {
+            return FrameworkFonts.getTypeface();
         }
 
         @Override

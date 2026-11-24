@@ -45,6 +45,13 @@ public final class ModernUI {
     public static final Marker MARKER = MarkerManager.getMarker("Core");
 
     /**
+     * Called on the main thread when the font config (families, registration, color emoji)
+     * is changed. Used by the framework fonts on Cleanroom; null otherwise.
+     */
+    @Nullable
+    public static volatile Runnable sOnFontsChanged;
+
+    /**
      * Creates the settings center made of Modern UI framework views, from the previous screen.
      * Only available on Cleanroom, where the framework can run; null otherwise.
      */

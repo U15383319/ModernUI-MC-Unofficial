@@ -189,6 +189,29 @@ public final class FrameworkSelfTest {
             log("restored config: " + readConfig("animationDuration") + ", " + readConfig("blurRadius") +
                     ", " + readConfig("blurEffect"));
         });
+        // fonts and emoji of framework text
+        wait(() -> mTicks > 5, () -> {
+            log("framework typeface: " + FrameworkFonts.getFamilyNames());
+            mc.displayGuiScreen(new MuiScreen(mc.currentScreen, FrameworkSelfTest::createTextSample));
+        });
+        wait(() -> mTicks > 40, () -> mPendingCapture = "text");
+        wait(() -> mTicks > 5, () -> {
+            // the typeface is reloaded without color emoji, and applied to the shown views
+            ModernUIConfig.TEXT.colorEmoji = false;
+            ModernUIConfig.apply();
+        });
+        wait(() -> mTicks > 40, () -> {
+            log("framework typeface without color emoji: " + FrameworkFonts.getFamilyNames());
+            mPendingCapture = "text_no_emoji";
+        });
+        wait(() -> mTicks > 5, () -> {
+            ModernUIConfig.TEXT.colorEmoji = true;
+            ModernUIConfig.apply();
+        });
+        wait(() -> mTicks > 40, () -> {
+            log("framework typeface restored: " + FrameworkFonts.getFamilyNames());
+            mc.displayGuiScreen(((MuiScreen) mc.currentScreen).getPreviousScreen());
+        });
         wait(() -> mTicks > 10, () -> {
             log("finished");
             mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
@@ -196,6 +219,30 @@ public final class FrameworkSelfTest {
             mc.gameSettings.saveOptions();
             mc.shutdown();
         });
+    }
+
+    private static View createTextSample(icyllis.modernui.core.Context context) {
+        icyllis.modernui.widget.LinearLayout layout = new icyllis.modernui.widget.LinearLayout(context);
+        layout.setOrientation(icyllis.modernui.widget.LinearLayout.VERTICAL);
+        int pad = layout.dp(24);
+        layout.setPadding(pad, pad, pad, pad);
+        String[] lines = {
+                "Modern UI 框架字体与 Emoji",
+                "Hello 你好 こんにちは 안녕하세요 " +
+                        "مرحبا",
+                "😀 👍🏽 ❤️ 🎉 " +
+                        "👨‍👩‍👧 🇨🇳 #️⃣",
+                "❤ without VS16, © ® 123 #",
+        };
+        float[] sizes = {24, 18, 28, 18};
+        for (int i = 0; i < lines.length; i++) {
+            icyllis.modernui.widget.TextView text = new icyllis.modernui.widget.TextView(context);
+            text.setText(lines[i]);
+            text.setTextSize(sizes[i]);
+            text.setTextColor(0xFFFFFFFF);
+            layout.addView(text);
+        }
+        return layout;
     }
 
     private void wait(BooleanSupplier condition, Runnable action) {

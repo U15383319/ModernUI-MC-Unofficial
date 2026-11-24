@@ -19,6 +19,8 @@
 package icyllis.modernui.mc.cleanroom;
 
 import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.ModernUIConfig;
+import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkSelfTest;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkSettings;
 import icyllis.modernui.mc.cleanroom.ui.UIManager;
@@ -56,6 +58,15 @@ public final class ModernUICleanroom {
         // the Modern UI framework needs Java 17+ and LWJGL 3, which Cleanroom provides
         if (UIManager.initialize()) {
             ModernUI.sFrameworkSettingsFactory = FrameworkSettings::create;
+            // fonts and emoji of framework views, reloaded when the font config changes
+            Runnable loadFonts = () -> FrameworkFonts.reload().thenAccept(typeface -> {
+                UIManager manager = UIManager.getInstance();
+                if (manager != null) {
+                    manager.refreshTypeface(typeface);
+                }
+            });
+            loadFonts.run();
+            ModernUI.sOnFontsChanged = loadFonts;
         }
         FrameworkSelfTest.registerIfEnabled();
     }

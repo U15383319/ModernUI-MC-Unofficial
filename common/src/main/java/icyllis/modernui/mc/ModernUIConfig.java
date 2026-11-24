@@ -63,6 +63,8 @@ public final class ModernUIConfig {
 
     private static String sLastTextSignature;
 
+    private static String sLastFontSignature;
+
     public static final class Screen {
 
         @Config.LangKey("modernui.config.screen.animationDuration")
@@ -378,6 +380,17 @@ public final class ModernUIConfig {
         if (!signature.equals(sLastTextSignature)) {
             sLastTextSignature = signature;
             TextLayoutEngine.INSTANCE.markDirty();
+        }
+        // fonts used by the Modern UI framework (Cleanroom)
+        String fonts = x.firstFontFamily + "|" + String.join(",", x.fallbackFontFamilyList) +
+                "|" + String.join(",", x.fontRegistrationList) + "|" + x.colorEmoji;
+        if (!fonts.equals(sLastFontSignature)) {
+            boolean initial = sLastFontSignature == null;
+            sLastFontSignature = fonts;
+            Runnable listener = ModernUI.sOnFontsChanged;
+            if (!initial && listener != null) {
+                listener.run();
+            }
         }
     }
 

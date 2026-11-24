@@ -87,7 +87,11 @@ public final class FontCollection {
      * Registers font files to the local graphics environment, then their families can be
      * referenced by name. Directories are scanned (not recursively).
      */
-    public static synchronized void registerFonts(@Nonnull List<File> sources) {
+    /**
+     * Lists font files in the given files and folders (not recursive).
+     */
+    @Nonnull
+    public static List<File> listFontFiles(@Nonnull List<File> sources) {
         List<File> files = new ArrayList<>();
         for (File source : sources) {
             if (source.isDirectory()) {
@@ -103,6 +107,11 @@ public final class FontCollection {
                 files.add(source);
             }
         }
+        return files;
+    }
+
+    public static synchronized void registerFonts(@Nonnull List<File> sources) {
+        List<File> files = listFontFiles(sources);
         if (files.isEmpty()) {
             return;
         }

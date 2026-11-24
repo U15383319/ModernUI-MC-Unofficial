@@ -200,21 +200,7 @@ public final class TextLayoutEngine {
             if (fallbacks != null) {
                 families.addAll(Arrays.asList(fallbacks));
             }
-            List<File> sources = new ArrayList<>();
-            String[] registrations = sFontRegistrationList;
-            if (registrations != null) {
-                for (String path : registrations) {
-                    if (path != null && !path.trim().isEmpty()) {
-                        sources.add(new File(path.trim()));
-                    }
-                }
-            }
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc != null && mc.gameDir != null) {
-                sources.add(new File(mc.gameDir, "resourcepacks"));
-                sources.add(new File(mc.gameDir, "config/" + ModernUI.NAME_CPT + "/fonts"));
-            }
-            FontCollection.registerFonts(sources);
+            FontCollection.registerFonts(getFontSources(sFontRegistrationList));
             mFontCollection = FontCollection.create(families);
             mFontsDirty = false;
         }
@@ -962,5 +948,27 @@ public final class TextLayoutEngine {
 
     public int getResLevel() {
         return mResLevel;
+    }
+
+    /**
+     * Returns the files and folders to register fonts from: the registration list in config,
+     * the resource packs folder and {@code config/ModernUI/fonts}.
+     */
+    @Nonnull
+    public static List<File> getFontSources(@Nullable String[] registrations) {
+        List<File> sources = new ArrayList<>();
+        if (registrations != null) {
+            for (String path : registrations) {
+                if (path != null && !path.trim().isEmpty()) {
+                    sources.add(new File(path.trim()));
+                }
+            }
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc != null && mc.gameDir != null) {
+            sources.add(new File(mc.gameDir, "resourcepacks"));
+            sources.add(new File(mc.gameDir, "config/" + ModernUI.NAME_CPT + "/fonts"));
+        }
+        return sources;
     }
 }

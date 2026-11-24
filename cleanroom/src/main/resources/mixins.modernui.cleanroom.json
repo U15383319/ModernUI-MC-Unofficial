@@ -9,8 +9,10 @@
 	"client": [
 		"MixinClipboard",
 		"MixinCore",
+		"MixinEmojiFont",
 		"MixinModernUI",
-		"MixinPointerIcon"
+		"MixinPointerIcon",
+		"MixinRasterTextStep"
 	],
 	"injectors": {
 		"defaultRequire": 1
