@@ -259,6 +259,13 @@ public enum BlurHandler {
     }
 
     /**
+     * @return the current master volume multiplier for inactive window
+     */
+    public float getVolumeMultiplier() {
+        return mVolumeMultiplier;
+    }
+
+    /**
      * Returns the framerate limit override when the window is inactive, or 0.
      */
     public static int getInactiveFramerateLimit() {

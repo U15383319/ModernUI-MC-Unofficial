@@ -24,7 +24,16 @@ import icyllis.modernui.mc.client.ui.CenterScreen;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
 
+import icyllis.modernui.mc.client.music.MusicPlayer;
+import net.minecraft.util.ResourceLocation;
+
+import javax.sound.sampled.AudioFileFormat;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import icyllis.modernui.mc.text.TextLayoutEngine;
@@ -129,7 +138,10 @@ public final class DevSelfTest {
     private DevSelfTest() {
         final Minecraft mc = Minecraft.getMinecraft();
         // main menu
-        step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 40, () -> capture("menu"));
+        step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 40, () -> {
+            prepareMusicFiles();
+            capture("menu");
+        });
         // the settings center over the main menu, there's no world to blur
         step(this::idle, () -> mc.displayGuiScreen(new CenterScreen(mc.currentScreen)));
         step(() -> mTicks > 20, () -> capture("center_menu"));
@@ -226,6 +238,54 @@ public final class DevSelfTest {
         step(() -> mTicks > 10, () -> capture("center_text"));
         step(this::idle, () -> center().selectTabForTest(3));
         step(() -> mTicks > 10, () -> capture("center_general"));
+        // music player, the playlist is sorted: selftest_menu1.ogg, selftest_sweep.wav
+        step(this::idle, () -> center().selectTabForTest(4));
+        step(() -> mTicks > 10, () -> {
+            float[] c = center().getMusicControlsForTest();
+            if (c != null) {
+                // play
+                mouse("click", (int) c[0], (int) c[1]);
+                mouse("release", (int) c[0], (int) c[1]);
+            }
+        });
+        step(() -> mTicks > 60, () -> {
+            logMusic("after playing 3 seconds");
+            capture("music_playing");
+        });
+        step(this::idle, () -> {
+            float[] c = center().getMusicControlsForTest();
+            if (c != null) {
+                // seek to 50%
+                int x = (int) (c[2] + (c[3] - c[2]) * 0.5f);
+                mouse("click", x, (int) c[4]);
+                mouse("release", x, (int) c[4]);
+            }
+        });
+        step(() -> mTicks > 20, () -> logMusic("after seeking to 50%"));
+        step(this::idle, () -> {
+            float[] c = center().getMusicControlsForTest();
+            if (c != null) {
+                // next track
+                mouse("click", (int) c[0] + 32, (int) c[1]);
+                mouse("release", (int) c[0] + 32, (int) c[1]);
+            }
+        });
+        step(() -> mTicks > 40, () -> {
+            logMusic("after next track");
+            capture("music_wav");
+        });
+        step(this::idle, () -> {
+            float[] c = center().getMusicControlsForTest();
+            if (c != null) {
+                // pause
+                mouse("click", (int) c[0], (int) c[1]);
+                mouse("release", (int) c[0], (int) c[1]);
+            }
+        });
+        step(() -> mTicks > 10, () -> {
+            logMusic("after pause");
+            MusicPlayer.INSTANCE.stop();
+        });
         step(this::idle, () -> {
             // close with escape, the config should be saved
             typeKeys("", Keyboard.KEY_ESCAPE);
@@ -360,6 +420,55 @@ public final class DevSelfTest {
             many.append(cps(0x1F600 + i));
         }
         chat.printChatMessage(new TextComponentString(many.toString()));
+    }
+
+    /**
+     * Copies a vanilla music track and generates a WAV sweep into the music folder.
+     */
+    private static void prepareMusicFiles() {
+        File folder = MusicPlayer.getMusicFolder();
+        if (!folder.exists() && !folder.mkdirs()) {
+            return;
+        }
+        File ogg = new File(folder, "selftest_menu1.ogg");
+        if (!ogg.exists()) {
+            try (InputStream in = Minecraft.getMinecraft().getResourceManager()
+                    .getResource(new ResourceLocation("sounds/music/menu/menu1.ogg")).getInputStream()) {
+                Files.copy(in, ogg.toPath());
+            } catch (Exception e) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to copy music", e);
+            }
+        }
+        File wav = new File(folder, "selftest_sweep.wav");
+        if (!wav.exists()) {
+            // 5 seconds, 200 Hz to 4000 Hz sine sweep, 44.1 kHz mono 16-bit
+            int rate = 44100;
+            int frames = rate * 5;
+            byte[] data = new byte[frames * 2];
+            double phase = 0;
+            for (int i = 0; i < frames; i++) {
+                double f = 200 + (4000 - 200) * i / (double) frames;
+                phase += 2 * Math.PI * f / rate;
+                int s = (int) (Math.sin(phase) * 0.5 * 32767);
+                data[i * 2] = (byte) s;
+                data[i * 2 + 1] = (byte) (s >> 8);
+            }
+            AudioFormat format = new AudioFormat(rate, 16, 1, true, false);
+            try (AudioInputStream stream = new AudioInputStream(new ByteArrayInputStream(data), format, frames)) {
+                AudioSystem.write(stream, AudioFileFormat.Type.WAVE, wav);
+            } catch (Exception e) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test: failed to write wav", e);
+            }
+        }
+    }
+
+    private static void logMusic(String when) {
+        MusicPlayer player = MusicPlayer.INSTANCE;
+        File track = player.getTrack();
+        ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: music {}: track {}, playing {}, time {}/{}, error {}",
+                when, track != null ? track.getName() : null, player.isPlaying(),
+                String.format("%.2f", player.getTime()), String.format("%.2f", player.getLength()),
+                player.getError());
     }
 
     private static void logWindow(String when) {

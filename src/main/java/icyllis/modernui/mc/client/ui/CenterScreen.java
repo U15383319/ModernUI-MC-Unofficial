@@ -240,6 +240,10 @@ public class CenterScreen extends GuiScreen {
         general.add(new BooleanOption("modernui.config.general.emojiShortcodes",
                 () -> g.emojiShortcodes, v -> g.emojiShortcodes = v));
         mTabs.add(general);
+
+        Tab music = new Tab("modernui.center.tab.music");
+        music.add(new MusicOption());
+        mTabs.add(music);
     }
 
     /**
@@ -398,7 +402,14 @@ public class CenterScreen extends GuiScreen {
         ShapeRenderer.rect(mPanelLeft + 8, mDividerY, mPanelRight - 8, mDividerY + 1,
                 ShapeRenderer.alpha(THEME_COLOR, open * 0.6f));
 
-        // content
+        // content, the height may change (e.g. the playlist)
+        int contentHeight = 0;
+        for (Option option : mTabs.get(mSelectedTab).options) {
+            contentHeight = Math.max(contentHeight, option.top + option.getHeight() + 4);
+        }
+        if (contentHeight != mContentHeight) {
+            layoutContent(false);
+        }
         final float content = mContentAnim.get() * open;
         final boolean mouseInContent = mouseY >= mContentTop && mouseY < mContentBottom;
         beginScissor(mPanelLeft, mContentTop, mPanelRight, mContentBottom);
@@ -1194,6 +1205,59 @@ public class CenterScreen extends GuiScreen {
     }
 
     /**
+     * The music player page.
+     */
+    private final class MusicOption extends Option {
+
+        MusicPanel panel;
+
+        MusicOption() {
+            super("modernui.center.tab.music");
+        }
+
+        @Override
+        void init() {
+            if (panel == null) {
+                panel = new MusicPanel(fontRenderer);
+            }
+        }
+
+        @Override
+        int getHeight() {
+            return panel != null ? panel.getHeight() : 200;
+        }
+
+        @Nullable
+        @Override
+        String getDescription() {
+            return null;
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            panel.draw(x, y, w, mouseX, mouseY, alpha);
+        }
+
+        @Override
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            if (panel.mouseClicked(mouseX, mouseY)) {
+                mDragging = this;
+            }
+            return false;
+        }
+
+        @Override
+        void mouseDragged(int x, int w, int mouseX) {
+            panel.mouseDragged(mouseX);
+        }
+
+        @Override
+        void mouseReleased() {
+            panel.mouseReleased();
+        }
+    }
+
+    /**
      * A dropdown to choose a value of an enum.
      */
     private final class EnumOption<E extends Enum<E>> extends Option {
@@ -1337,6 +1401,19 @@ public class CenterScreen extends GuiScreen {
     @Nullable
     public float[] getPopupItemCenterForTest(int index) {
         return mPopup != null ? mPopup.getItemCenterForTest(index) : null;
+    }
+
+    /**
+     * For self test: the music panel controls, or null.
+     */
+    @Nullable
+    public float[] getMusicControlsForTest() {
+        for (Option option : mTabs.get(mSelectedTab).options) {
+            if (option instanceof MusicOption && ((MusicOption) option).panel != null) {
+                return ((MusicOption) option).panel.getControlsForTest();
+            }
+        }
+        return null;
     }
 
     /**

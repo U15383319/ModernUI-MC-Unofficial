@@ -434,6 +434,17 @@ public final class TextLayoutEngine {
             }
             int cp = Character.codePointAt(plain, i, limit);
             int count = Character.charCount(cp);
+            if (isInvisible(cp)) {
+                // not part of an emoji sequence, zero width and no glyph (fonts may draw a box)
+                if (segFont != -1 && segStart < i) {
+                    segments.add(new int[]{segStart, i, segFont, segStyle});
+                }
+                i += count;
+                segStart = i;
+                segFont = -1;
+                segStyle = -1;
+                continue;
+            }
             int fontIndex = fonts.getFontIndex(cp);
             int awtStyle = toAwtStyle(styles[i]);
             if (segFont == -1) {
@@ -879,6 +890,18 @@ public final class TextLayoutEngine {
             b = breaker.preceding(b);
         }
         return -1;
+    }
+
+    /**
+     * Default ignorable code points that should never be visible: variation selectors, tags,
+     * Mongolian free variation selectors and the byte order mark.
+     */
+    private static boolean isInvisible(int cp) {
+        return (cp >= 0xFE00 && cp <= 0xFE0F) ||
+                (cp >= 0xE0100 && cp <= 0xE01EF) ||
+                (cp >= 0xE0020 && cp <= 0xE007F) || cp == 0xE0001 ||
+                (cp >= 0x180B && cp <= 0x180F) ||
+                cp == 0xFEFF;
     }
 
     /**
