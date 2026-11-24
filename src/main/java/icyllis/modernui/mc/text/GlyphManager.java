@@ -1,0 +1,276 @@
+/*
+ * Modern UI.
+ * Copyright (C) 2019-2026 BloCamLimb. All rights reserved.
+ *
+ * Modern UI is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * Modern UI is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with Modern UI. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package icyllis.modernui.mc.text;
+
+import icyllis.modernui.mc.ModernUI;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.renderer.GLAllocation;
+import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import javax.annotation.Nonnull;
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
+import java.awt.image.BufferedImage;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Rasterizes glyphs with Java AWT and packs them into alpha-only (1 byte per pixel)
+ * OpenGL texture atlases. All methods must be called on the render thread.
+ */
+public final class GlyphManager {
+
+    /**
+     * A glyph image in an atlas. Offsets and sizes are in device pixels, offsets are
+     * relative to the pen position on the baseline.
+     */
+    public static final class GlyphInfo {
+
+        public static final GlyphInfo EMPTY = new GlyphInfo(0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        public final int texture;
+        public final int offsetX;
+        public final int offsetY;
+        public final int width;
+        public final int height;
+        public final float u0;
+        public final float v0;
+        public final float u1;
+        public final float v1;
+
+        GlyphInfo(int texture, int offsetX, int offsetY, int width, int height,
+                  float u0, float v0, float u1, float v1) {
+            this.texture = texture;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+            this.width = width;
+            this.height = height;
+            this.u0 = u0;
+            this.v0 = v0;
+            this.u1 = u1;
+            this.v1 = v1;
+        }
+    }
+
+    private static final int ATLAS_SIZE = 1024;
+    // transparent border around each glyph, for linear sampling
+    private static final int PADDING = 1;
+
+    private static final class Atlas {
+
+        final int texture;
+        int cursorX = PADDING;
+        int cursorY = PADDING;
+        int rowHeight;
+
+        Atlas(int texture) {
+            this.texture = texture;
+        }
+    }
+
+    private final List<Atlas> mAtlases = new ArrayList<>();
+    private final Long2ObjectOpenHashMap<GlyphInfo> mGlyphs = new Long2ObjectOpenHashMap<>();
+
+    private BufferedImage mImage;
+    private Graphics2D mGraphics;
+    private ByteBuffer mUploadBuffer;
+
+    private FontRenderContext mFrc;
+    private boolean mAntiAliasing;
+
+    GlyphManager() {
+    }
+
+    void setRenderContext(@Nonnull FontRenderContext frc, boolean antiAliasing) {
+        mFrc = frc;
+        mAntiAliasing = antiAliasing;
+        if (mGraphics != null) {
+            applyHints(mGraphics);
+        }
+    }
+
+    private void applyHints(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, mAntiAliasing
+                ? RenderingHints.VALUE_TEXT_ANTIALIAS_ON : RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, mAntiAliasing
+                ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, mFrc.usesFractionalMetrics()
+                ? RenderingHints.VALUE_FRACTIONALMETRICS_ON : RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    }
+
+    private static long key(int fontIndex, int style, int glyphCode) {
+        return ((long) fontIndex << 40) | ((long) style << 32) | (glyphCode & 0xFFFFFFFFL);
+    }
+
+    /**
+     * Returns the glyph image, rasterize it if absent.
+     *
+     * @param font the derived font of the given font index and style
+     */
+    @Nonnull
+    public GlyphInfo lookupGlyph(@Nonnull Font font, int fontIndex, int style, int glyphCode) {
+        long key = key(fontIndex, style, glyphCode);
+        GlyphInfo glyph = mGlyphs.get(key);
+        if (glyph == null) {
+            try {
+                glyph = rasterize(font, glyphCode);
+            } catch (Throwable t) {
+                ModernUI.LOGGER.error(ModernUI.MARKER, "Failed to rasterize glyph {} of {}",
+                        glyphCode, font, t);
+                glyph = GlyphInfo.EMPTY;
+            }
+            mGlyphs.put(key, glyph);
+        }
+        return glyph;
+    }
+
+    @Nonnull
+    private GlyphInfo rasterize(@Nonnull Font font, int glyphCode) {
+        GlyphVector vector = font.createGlyphVector(mFrc, new int[]{glyphCode});
+        Rectangle bounds = vector.getGlyphPixelBounds(0, mFrc, 0, 0);
+        if (bounds.width <= 0 || bounds.height <= 0) {
+            return GlyphInfo.EMPTY;
+        }
+        final int width = bounds.width + PADDING * 2;
+        final int height = bounds.height + PADDING * 2;
+        if (width > ATLAS_SIZE / 2 || height > ATLAS_SIZE / 2) {
+            // too large, very unlikely
+            return GlyphInfo.EMPTY;
+        }
+        ensureImage(width, height);
+
+        Graphics2D g = mGraphics;
+        g.setComposite(AlphaComposite.Clear);
+        g.fillRect(0, 0, width, height);
+        g.setComposite(AlphaComposite.SrcOver);
+        g.setColor(Color.WHITE);
+        g.drawGlyphVector(vector, PADDING - bounds.x, PADDING - bounds.y);
+
+        // extract alpha channel
+        ByteBuffer buffer = mUploadBuffer;
+        buffer.clear();
+        int[] row = new int[width];
+        for (int y = 0; y < height; y++) {
+            mImage.getRGB(0, y, width, 1, row, 0, width);
+            for (int x = 0; x < width; x++) {
+                buffer.put((byte) (row[x] >>> 24));
+            }
+        }
+        buffer.flip();
+
+        Atlas atlas = allocate(width, height);
+        int x = atlas.cursorX;
+        int y = atlas.cursorY;
+        atlas.cursorX += width + PADDING;
+        atlas.rowHeight = Math.max(atlas.rowHeight, height);
+
+        GlStateManager.bindTexture(atlas.texture);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height,
+                GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, buffer);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+
+        final float inv = 1.0f / ATLAS_SIZE;
+        return new GlyphInfo(atlas.texture,
+                bounds.x - PADDING, bounds.y - PADDING, width, height,
+                x * inv, y * inv, (x + width) * inv, (y + height) * inv);
+    }
+
+    private void ensureImage(int width, int height) {
+        if (mImage == null || mImage.getWidth() < width || mImage.getHeight() < height) {
+            int w = Math.max(width, mImage == null ? 128 : mImage.getWidth());
+            int h = Math.max(height, mImage == null ? 128 : mImage.getHeight());
+            if (mGraphics != null) {
+                mGraphics.dispose();
+            }
+            mImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            mGraphics = mImage.createGraphics();
+            applyHints(mGraphics);
+            mUploadBuffer = GLAllocation.createDirectByteBuffer(w * h);
+        }
+    }
+
+    @Nonnull
+    private Atlas allocate(int width, int height) {
+        Atlas atlas = mAtlases.isEmpty() ? null : mAtlases.get(mAtlases.size() - 1);
+        if (atlas != null) {
+            if (atlas.cursorX + width + PADDING > ATLAS_SIZE) {
+                // next row
+                atlas.cursorX = PADDING;
+                atlas.cursorY += atlas.rowHeight + PADDING;
+                atlas.rowHeight = 0;
+            }
+            if (atlas.cursorY + height + PADDING <= ATLAS_SIZE) {
+                return atlas;
+            }
+        }
+        atlas = new Atlas(createTexture());
+        mAtlases.add(atlas);
+        ModernUI.LOGGER.debug(ModernUI.MARKER, "Created glyph atlas #{}", mAtlases.size());
+        return atlas;
+    }
+
+    private static int createTexture() {
+        int texture = GlStateManager.generateTexture();
+        GlStateManager.bindTexture(texture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        // zero initialized
+        ByteBuffer zeros = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA8, ATLAS_SIZE, ATLAS_SIZE, 0,
+                GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        return texture;
+    }
+
+    public int getAtlasCount() {
+        return mAtlases.size();
+    }
+
+    /**
+     * Deletes all textures and glyphs.
+     */
+    public void clear() {
+        for (Atlas atlas : mAtlases) {
+            GlStateManager.deleteTexture(atlas.texture);
+        }
+        mAtlases.clear();
+        mGlyphs.clear();
+    }
+}

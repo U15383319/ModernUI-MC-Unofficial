@@ -1,0 +1,91 @@
+key.categories.modernui=Modern UI
+key.modernui.openCenter=Open Modern UI Settings
+key.modernui.zoom=Zoom
+
+modernui.config.title=Modern UI
+modernui.config.screen=Screen
+modernui.config.screen.tooltip=Background, blur effect and window behaviors.
+modernui.config.tooltip=Tooltip
+modernui.config.tooltip.tooltip=Modern tooltip style.
+modernui.config.general=General
+modernui.config.general.tooltip=Other features.
+
+modernui.config.screen.animationDuration=Animation Duration
+modernui.config.screen.animationDuration.tooltip=The duration of GUI background color and blur radius animation in milliseconds. (0 = OFF)
+modernui.config.screen.backgroundColor=Background Color
+modernui.config.screen.backgroundColor.tooltip=The GUI background color in #RRGGBB or #AARRGGBB format. One to four values representing top left, top right, bottom right and bottom left color.
+modernui.config.screen.blurEffect=Blur Effect
+modernui.config.screen.blurEffect.tooltip=Add blur effect to GUI background when opened. Disable this if you run into a problem or are on low-end PCs.
+modernui.config.screen.blurWithBackground=Blur With Background
+modernui.config.screen.blurWithBackground.tooltip=Blur effect only applies for GUI screens with a background.
+modernui.config.screen.blurRadius=Blur Radius
+modernui.config.screen.blurRadius.tooltip=The strength for two-pass gaussian convolution blur effect.
+modernui.config.screen.blurBlacklist=Blur Blacklist
+modernui.config.screen.blurBlacklist.tooltip=A list of GUI screen superclasses that won't activate blur effect when opened.
+modernui.config.screen.inventoryPause=Inventory Pause
+modernui.config.screen.inventoryPause.tooltip=(Beta) Pause the game when inventory (also includes creative mode) opened.
+modernui.config.screen.framerateInactive=Framerate Inactive
+modernui.config.screen.framerateInactive.tooltip=Framerate limit on window inactive (out of focus or minimized), 0 = no change.
+modernui.config.screen.framerateMinimized=Framerate Minimized
+modernui.config.screen.framerateMinimized.tooltip=Framerate limit on window minimized, 0 = same as framerate inactive.
+modernui.config.screen.masterVolumeInactive=Master Volume Inactive
+modernui.config.screen.masterVolumeInactive.tooltip=Master volume multiplier on window inactive (out of focus or minimized), 1 = no change.
+modernui.config.screen.masterVolumeMinimized=Master Volume Minimized
+modernui.config.screen.masterVolumeMinimized.tooltip=Master volume multiplier on window minimized, 1 = same as master volume inactive.
+
+modernui.config.tooltip.enable=Modern Tooltip
+modernui.config.tooltip.enable.tooltip=Whether to enable Modern UI tooltip style, or back to vanilla style.
+modernui.config.tooltip.roundedShape=Rounded Shape
+modernui.config.tooltip.roundedShape.tooltip=Whether to use rounded tooltip shapes, or to use vanilla style.
+modernui.config.tooltip.centerTitle=Center Title
+modernui.config.tooltip.centerTitle.tooltip=Center the tooltip title if rendering an item's tooltip.
+modernui.config.tooltip.titleBreak=Title Break
+modernui.config.tooltip.titleBreak.tooltip=Add a title break below the tooltip title line.
+modernui.config.tooltip.exactPositioning=Exact Positioning
+modernui.config.tooltip.exactPositioning.tooltip=Exactly position tooltip to pixel grid, smoother movement.
+modernui.config.tooltip.colorFill=Fill Color
+modernui.config.tooltip.colorFill.tooltip=The tooltip fill color in #RRGGBB or #AARRGGBB format.
+modernui.config.tooltip.colorStroke=Border Color
+modernui.config.tooltip.colorStroke.tooltip=The tooltip border color in #RRGGBB or #AARRGGBB format.
+modernui.config.tooltip.borderCycleTime=Border Cycle Time
+modernui.config.tooltip.borderCycleTime.tooltip=The cycle time of tooltip border color in milliseconds. (0 = OFF)
+modernui.config.tooltip.borderWidth=Border Width
+modernui.config.tooltip.borderWidth.tooltip=The width of tooltip border, if rounded.
+modernui.config.tooltip.cornerRadius=Corner Radius
+modernui.config.tooltip.cornerRadius.tooltip=The corner radius of tooltip border, if rounded.
+modernui.config.tooltip.shadowRadius=Shadow Radius
+modernui.config.tooltip.shadowRadius.tooltip=The shadow radius of tooltip, if rounded.
+modernui.config.tooltip.shadowOpacity=Shadow Opacity
+modernui.config.tooltip.shadowOpacity.tooltip=The shadow opacity of tooltip, if rounded.
+modernui.config.tooltip.adaptiveColors=Adaptive Colors
+modernui.config.tooltip.adaptiveColors.tooltip=Tooltip border colors adapt to item's name and rarity.
+
+modernui.config.general.ding=Ding
+modernui.config.general.ding.tooltip=Play a sound effect when the game is loaded.
+modernui.config.general.zoom=Zoom
+modernui.config.general.zoom.tooltip=Press 'C' key (by default) to zoom 4x. Auto disabled when OptiFine is installed.
+modernui.config.general.smoothScrolling=Smooth Scrolling
+modernui.config.general.smoothScrolling.tooltip=Enable smooth scrolling in vanilla selection lists and Forge scrolling lists.
+modernui.config.general.textFieldUndo=Text Field Undo
+modernui.config.general.textFieldUndo.tooltip=Enable undo (Ctrl+Z) and redo (Ctrl+Y, Ctrl+Shift+Z) in all text fields.
+
+modernui.config.text=Text Engine
+modernui.config.text.tooltip=TrueType font rendering.
+modernui.config.text.enable=Modern Text Engine
+modernui.config.text.enable.tooltip=Replace Minecraft's bitmap font with anti-aliased TrueType fonts.
+modernui.config.text.firstFontFamily=First Font Family
+modernui.config.text.firstFontFamily.tooltip=The first font family to use. See fallback font families.
+modernui.config.text.fallbackFontFamilyList=Fallback Font Families
+modernui.config.text.fallbackFontFamilyList.tooltip=Installed font family names or font file paths, used in order. Missing fonts are skipped.
+modernui.config.text.baseFontSize=Base Font Size
+modernui.config.text.baseFontSize.tooltip=Base font size in GUI scaled pixels. The vanilla value is 8.
+modernui.config.text.baselineShift=Baseline Shift
+modernui.config.text.baselineShift.tooltip=Vertical baseline in GUI scaled pixels. The vanilla value is 7.
+modernui.config.text.shadowOffset=Shadow Offset
+modernui.config.text.shadowOffset.tooltip=Text shadow offset in GUI scaled pixels.
+modernui.config.text.antiAliasing=Anti-aliasing
+modernui.config.text.antiAliasing.tooltip=Enable anti-aliasing for text.
+modernui.config.text.autoHinting=Auto Hinting
+modernui.config.text.autoHinting.tooltip=Align glyphs to the pixel grid. Enable if on low-res monitor.
+modernui.config.text.cacheLifespan=Cache Lifespan
+modernui.config.text.cacheLifespan.tooltip=Recycle time of text layout cache in seconds.

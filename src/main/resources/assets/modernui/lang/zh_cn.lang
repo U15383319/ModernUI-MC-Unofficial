@@ -1,0 +1,91 @@
+key.categories.modernui=Modern UI
+key.modernui.openCenter=打开 Modern UI 设置
+key.modernui.zoom=缩放视野
+
+modernui.config.title=Modern UI
+modernui.config.screen=界面
+modernui.config.screen.tooltip=背景、模糊效果与窗口行为。
+modernui.config.tooltip=提示框
+modernui.config.tooltip.tooltip=现代化的提示框样式。
+modernui.config.general=通用
+modernui.config.general.tooltip=其他功能。
+
+modernui.config.screen.animationDuration=动画时长
+modernui.config.screen.animationDuration.tooltip=界面背景颜色与模糊半径的动画时长（毫秒）。（0 = 关闭）
+modernui.config.screen.backgroundColor=背景颜色
+modernui.config.screen.backgroundColor.tooltip=界面背景颜色，格式为 #RRGGBB 或 #AARRGGBB。一到四个值，依次代表左上、右上、右下、左下的颜色。
+modernui.config.screen.blurEffect=模糊效果
+modernui.config.screen.blurEffect.tooltip=打开界面时为背景添加模糊效果。如遇到问题或电脑配置较低，请关闭此项。
+modernui.config.screen.blurWithBackground=仅带背景时模糊
+modernui.config.screen.blurWithBackground.tooltip=模糊效果仅作用于带有背景的界面。
+modernui.config.screen.blurRadius=模糊半径
+modernui.config.screen.blurRadius.tooltip=两次高斯卷积模糊的强度。
+modernui.config.screen.blurBlacklist=模糊黑名单
+modernui.config.screen.blurBlacklist.tooltip=打开时不启用模糊效果的界面类（及其子类）列表。
+modernui.config.screen.inventoryPause=打开物品栏时暂停
+modernui.config.screen.inventoryPause.tooltip=（测试版）打开物品栏（包括创造模式物品栏）时暂停单人游戏。
+modernui.config.screen.framerateInactive=非活动帧率
+modernui.config.screen.framerateInactive.tooltip=窗口失去焦点或最小化时的帧率上限，0 = 不改变。
+modernui.config.screen.framerateMinimized=最小化帧率
+modernui.config.screen.framerateMinimized.tooltip=窗口最小化时的帧率上限，0 = 与非活动帧率相同。
+modernui.config.screen.masterVolumeInactive=非活动主音量
+modernui.config.screen.masterVolumeInactive.tooltip=窗口失去焦点或最小化时的主音量倍率，1 = 不改变。
+modernui.config.screen.masterVolumeMinimized=最小化主音量
+modernui.config.screen.masterVolumeMinimized.tooltip=窗口最小化时的主音量倍率，1 = 与非活动主音量相同。
+
+modernui.config.tooltip.enable=现代提示框
+modernui.config.tooltip.enable.tooltip=启用 Modern UI 提示框样式，或恢复原版样式。
+modernui.config.tooltip.roundedShape=圆角形状
+modernui.config.tooltip.roundedShape.tooltip=使用圆角提示框，或使用原版形状。
+modernui.config.tooltip.centerTitle=标题居中
+modernui.config.tooltip.centerTitle.tooltip=物品提示框的标题居中显示。
+modernui.config.tooltip.titleBreak=标题分隔线
+modernui.config.tooltip.titleBreak.tooltip=在提示框标题下方添加分隔线。
+modernui.config.tooltip.exactPositioning=精确定位
+modernui.config.tooltip.exactPositioning.tooltip=将提示框精确对齐到像素网格，移动更平滑。
+modernui.config.tooltip.colorFill=填充颜色
+modernui.config.tooltip.colorFill.tooltip=提示框填充颜色，格式为 #RRGGBB 或 #AARRGGBB。
+modernui.config.tooltip.colorStroke=边框颜色
+modernui.config.tooltip.colorStroke.tooltip=提示框边框颜色，格式为 #RRGGBB 或 #AARRGGBB。
+modernui.config.tooltip.borderCycleTime=边框颜色周期
+modernui.config.tooltip.borderCycleTime.tooltip=提示框边框颜色循环一次的时长（毫秒）。（0 = 关闭）
+modernui.config.tooltip.borderWidth=边框宽度
+modernui.config.tooltip.borderWidth.tooltip=圆角提示框的边框宽度。
+modernui.config.tooltip.cornerRadius=圆角半径
+modernui.config.tooltip.cornerRadius.tooltip=圆角提示框的圆角半径。
+modernui.config.tooltip.shadowRadius=阴影半径
+modernui.config.tooltip.shadowRadius.tooltip=圆角提示框的阴影半径。
+modernui.config.tooltip.shadowOpacity=阴影不透明度
+modernui.config.tooltip.shadowOpacity.tooltip=圆角提示框的阴影不透明度。
+modernui.config.tooltip.adaptiveColors=自适应颜色
+modernui.config.tooltip.adaptiveColors.tooltip=提示框边框颜色根据物品名称与稀有度自动变化。
+
+modernui.config.general.ding=叮
+modernui.config.general.ding.tooltip=游戏加载完成时播放提示音。
+modernui.config.general.zoom=视野缩放
+modernui.config.general.zoom.tooltip=按下 C 键（默认）将视野放大 4 倍。安装 OptiFine 时自动禁用。
+modernui.config.general.smoothScrolling=平滑滚动
+modernui.config.general.smoothScrolling.tooltip=为原版列表与 Forge 滚动列表启用平滑滚动。
+modernui.config.general.textFieldUndo=输入框撤销
+modernui.config.general.textFieldUndo.tooltip=在所有输入框中启用撤销（Ctrl+Z）与重做（Ctrl+Y、Ctrl+Shift+Z）。
+
+modernui.config.text=文字引擎
+modernui.config.text.tooltip=TrueType 字体渲染。
+modernui.config.text.enable=现代文字引擎
+modernui.config.text.enable.tooltip=使用抗锯齿的 TrueType 字体替换 Minecraft 的像素字体。
+modernui.config.text.firstFontFamily=首选字体
+modernui.config.text.firstFontFamily.tooltip=优先使用的字体，另见后备字体列表。
+modernui.config.text.fallbackFontFamilyList=后备字体列表
+modernui.config.text.fallbackFontFamilyList.tooltip=已安装的字体名称或字体文件路径，按顺序使用，不存在的字体会被跳过。
+modernui.config.text.baseFontSize=基础字号
+modernui.config.text.baseFontSize.tooltip=以界面缩放像素为单位的基础字号，原版为 8。
+modernui.config.text.baselineShift=基线位置
+modernui.config.text.baselineShift.tooltip=以界面缩放像素为单位的基线位置，原版为 7。
+modernui.config.text.shadowOffset=阴影偏移
+modernui.config.text.shadowOffset.tooltip=文字阴影的偏移，以界面缩放像素为单位。
+modernui.config.text.antiAliasing=抗锯齿
+modernui.config.text.antiAliasing.tooltip=为文字启用抗锯齿。
+modernui.config.text.autoHinting=自动微调
+modernui.config.text.autoHinting.tooltip=将字形对齐到像素网格，低分辨率显示器建议开启。
+modernui.config.text.cacheLifespan=缓存时长
+modernui.config.text.cacheLifespan.tooltip=文字排版缓存的回收时间（秒）。

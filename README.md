@@ -1,0 +1,61 @@
+# Retro Modern UI (Minecraft 1.12.2 Forge)
+
+[Modern UI for Minecraft](https://github.com/BloCamLimb/ModernUI-MC) 在 **Minecraft 1.12.2 Forge** 上的移植版。
+
+原版 ModernUI-MC 依赖 ModernUI 框架（modernui-core + Arc3D），需要 Java 17+ 与 LWJGL3，
+无法在 1.12.2 Forge（Java 8 + LWJGL2）上运行。因此本移植版不包含 ModernUI 框架，
+而是参考原仓库的 `1.18.2` 分支，用 1.12.2 的 API 和 Mixin 原生重新实现了模组的各项功能。
+本项目基于 [CleanroomMC/ForgeDevEnv](https://github.com/CleanroomMC/ForgeDevEnv) 模板。
+
+## 已实现的功能
+
+| 功能 | 说明 |
+|---|---|
+| 界面背景模糊 | 打开界面时对游戏画面做两次高斯模糊，半径可随动画渐变 |
+| 背景颜色与淡入 | 可配置 1~4 个角的渐变背景色，带淡入动画 |
+| 现代提示框 | 圆角、抗锯齿边框、阴影；边框颜色根据物品名称/稀有度自适应并循环变化；标题居中与分隔线；超长提示框自动滚动；可退回矩形样式 |
+| 平滑滚动 | 原版列表（`GuiSlot`）与 Forge 滚动列表（`GuiScrollingList`） |
+| 视野缩放 | 按住 C 键缩放 4 倍（安装 OptiFine 时自动禁用） |
+| 叮 | 游戏首次进入主菜单时播放提示音 |
+| 非活动窗口限制 | 窗口失去焦点/最小化时限制帧率、渐变降低主音量 |
+| 物品栏暂停 | 可选：打开物品栏时暂停单人游戏 |
+| 输入框撤销/重做 | 所有 `GuiTextField` 支持 Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z，连续输入会合并 |
+| 文字引擎 | 用 TrueType/OpenType 字体替换原版像素字体：按界面缩放的实际分辨率光栅化、抗锯齿；逐字符字体回退（中日韩文字等）；双向文本与阿拉伯文字形；支持全部 `§` 格式代码（颜色、粗体、斜体、下划线、删除线、乱码）；排版结果缓存 |
+
+文字引擎只作用于 `Minecraft.fontRenderer`，附魔台的标准银河字母和 Forge 加载界面不受影响。
+字体默认依次尝试 Source Han Sans CN Medium、Noto Sans、Segoe UI、San Francisco、Open Sans、
+Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过，最后回退到 Java 的 SansSerif。
+
+配置文件位于 `config/ModernUI/client.cfg`，也可以在模组列表中点击 Config，
+或在游戏中按 **Ctrl+K** 打开设置界面。
+
+## 尚未移植
+
+- 文字引擎的高级部分：彩色 Emoji、SDF 世界文字渲染、Unicode 断行规则、资源包字体与位图字体
+- ModernUI 风格的设置中心界面（目前使用 Forge 自动生成的配置界面）
+- GUI 缩放滑块、无边框全屏窗口模式、Emoji 短代码、本地音乐播放器
+- ModernUI 框架本身（View 系统等），计划在 Cleanroom 版本中提供
+
+## 构建与运行
+
+需要 JDK 25 运行 Gradle（Java 8 工具链会自动下载）。
+
+```
+./gradlew build          # 输出到 build/libs/modernui-<version>.jar
+./gradlew runClient      # 启动开发客户端
+```
+
+运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
+
+开发自检：加上 `-Dmodernui.dev.selfTest=true` 启动客户端，会自动创建测试世界、
+在聊天栏输出格式化文本与多语言文字、打开物品栏与暂停菜单、绘制示例提示框、
+放置告示牌与带名牌的盔甲架（并截取原版字体的对照图）、打开 F3 调试界面、
+切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `run/screenshots/` 后退出：
+
+```
+./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.core.ModernUIPlugin -Dmodernui.dev.selfTest=true"
+```
+
+## 许可证
+
+与原项目相同，使用 [LGPL-3.0-or-later](LICENSE)。Modern UI 版权归 BloCamLimb 所有。

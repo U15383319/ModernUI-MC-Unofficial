@@ -1,0 +1,24 @@
+{
+	"package": "icyllis.modernui.mc.mixin",
+	"required": true,
+	"refmap": "mixins.modernui.refmap.json",
+	"target": "@env(DEFAULT)",
+	"minVersion": "0.8.5",
+	"compatibilityLevel": "JAVA_8",
+	"mixins": [],
+	"server": [],
+	"client": [
+		"AccessShaderGroup",
+		"AccessSoundHandler",
+		"MixinFontRenderer",
+		"MixinGuiScreen",
+		"MixinGuiScrollingList",
+		"MixinGuiSlot",
+		"MixinGuiTextField",
+		"MixinInventoryEffectRenderer",
+		"MixinMinecraft"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
