@@ -94,6 +94,7 @@ public final class ClientEventHandler {
         }
         if (!mFirstScreenOpened && event.getGui() instanceof GuiMainMenu) {
             mFirstScreenOpened = true;
+            WindowModeHandler.onGameLoaded();
             if (sDing) {
                 Minecraft.getMinecraft().getSoundHandler().playSound(
                         PositionedSoundRecord.getMasterRecord(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f));

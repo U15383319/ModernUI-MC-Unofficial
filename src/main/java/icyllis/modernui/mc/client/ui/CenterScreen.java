@@ -22,6 +22,7 @@ import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.ModernUIConfig;
 import icyllis.modernui.mc.client.ColorUtil;
 import icyllis.modernui.mc.client.ScrollController;
+import icyllis.modernui.mc.client.WindowModeHandler;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -48,6 +49,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -116,6 +118,11 @@ public class CenterScreen extends GuiScreen {
 
     private boolean mDirty;
 
+    // the opened dropdown
+    @Nullable
+    private EnumOption<?> mPopup;
+    private final Animation mPopupAnim = new Animation(0, 150);
+
     public CenterScreen(@Nullable GuiScreen parent) {
         mParent = parent;
         mScroller = new ScrollController((controller, amount) -> mScrollY = amount);
@@ -145,6 +152,8 @@ public class CenterScreen extends GuiScreen {
         screen.add(new StringListOption("modernui.config.screen.blurBlacklist",
                 () -> s.blurBlacklist, v -> s.blurBlacklist = v));
         screen.add(new CategoryTitle("modernui.center.category.window"));
+        screen.add(new EnumOption<>("modernui.config.screen.windowMode", WindowModeHandler.WindowMode.values(),
+                () -> s.windowMode, v -> s.windowMode = v, WindowModeHandler.WindowMode::getDisplayName));
         screen.add(new IntOption("modernui.config.screen.framerateInactive", 0, 255, 5,
                 () -> s.framerateInactive, v -> s.framerateInactive = v));
         screen.add(new IntOption("modernui.config.screen.framerateMinimized", 0, 255, 5,
@@ -316,6 +325,7 @@ public class CenterScreen extends GuiScreen {
         if (index == mSelectedTab) {
             return;
         }
+        mPopup = null;
         commitFocused();
         mSelectedTab = index;
         mContentAnim.set(0);
@@ -445,6 +455,11 @@ public class CenterScreen extends GuiScreen {
 
         GlStateManager.popMatrix();
 
+        if (mPopup != null) {
+            mPopup.drawPopup(mouseX, mouseY, mPopupAnim.get());
+            hoveredOption = null;
+        }
+
         // tooltip
         if (hoveredOption != mHovered) {
             mHovered = hoveredOption;
@@ -492,6 +507,7 @@ public class CenterScreen extends GuiScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
+            mPopup = null;
             mScroller.setMaxScroll(Math.max(0, mContentHeight - (mContentBottom - mContentTop)));
             mScroller.scrollBy(Math.round(-wheel / 120.0f * 32));
         }
@@ -499,6 +515,12 @@ public class CenterScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        if (mPopup != null) {
+            EnumOption<?> popup = mPopup;
+            mPopup = null;
+            popup.popupClicked(mouseX, mouseY);
+            return;
+        }
         if (mouseButton != 0) {
             return;
         }
@@ -567,6 +589,12 @@ public class CenterScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (mPopup != null) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                mPopup = null;
+            }
+            return;
+        }
         if (mFocused != null) {
             if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN ||
                     keyCode == Keyboard.KEY_NUMPADENTER) {
@@ -1166,6 +1194,122 @@ public class CenterScreen extends GuiScreen {
     }
 
     /**
+     * A dropdown to choose a value of an enum.
+     */
+    private final class EnumOption<E extends Enum<E>> extends Option {
+
+        static final int ITEM_HEIGHT = 14;
+
+        final E[] values;
+        final Supplier<E> getter;
+        final Consumer<E> setter;
+        final Function<E, String> namer;
+        final Animation hover = new Animation(0, 250);
+        final Animation boxHover = new Animation(0, 250);
+        float boxLeft;
+        float boxRight;
+        float boxBottom;
+
+        EnumOption(String key, E[] values, Supplier<E> getter, Consumer<E> setter, Function<E, String> namer) {
+            super(key);
+            this.values = values;
+            this.getter = getter;
+            this.setter = setter;
+            this.namer = namer;
+        }
+
+        @Override
+        void draw(int x, int y, int w, int mouseX, int mouseY, boolean hovered, float alpha) {
+            drawRowHover(x, y, w, hovered, hover, alpha);
+            drawLabel(getLabel(), x, y, getHeight(), alpha);
+            int boxWidth = Math.min(140, w / 2);
+            boxRight = x + w;
+            boxLeft = boxRight - boxWidth;
+            float cy = y + getHeight() / 2f;
+            boxBottom = cy + 6;
+            boolean boxHovered = mouseX >= boxLeft && mouseX < boxRight && mouseY >= y && mouseY < y + getHeight();
+            boxHover.animateTo(boxHovered || mPopup == this ? 1 : 0);
+            ShapeRenderer.roundRect(boxLeft, cy - 6, boxRight, cy + 6, 2,
+                    ShapeRenderer.alpha(ColorUtil.lerpColor(boxHover.get(), 0x40000000, HOVER_BACKGROUND), alpha));
+            E value = getter.get();
+            fontRenderer.drawString(value != null ? namer.apply(value) : "", boxLeft + 4, cy - 4,
+                    ShapeRenderer.alpha(LABEL_COLOR, Math.max(alpha, 0.02f)), false);
+            // the arrow
+            String arrow = "▾";
+            fontRenderer.drawString(arrow, boxRight - 4 - fontRenderer.getStringWidth(arrow), cy - 4,
+                    ShapeRenderer.alpha(TAB_NORMAL, Math.max(alpha, 0.02f)), false);
+        }
+
+        @Override
+        boolean mouseClicked(int x, int y, int w, int mouseX, int mouseY) {
+            if (mouseX >= boxLeft && mouseX < boxRight) {
+                playClickSound();
+                mPopup = this;
+                mPopupAnim.set(0);
+                mPopupAnim.animateTo(1);
+                return true;
+            }
+            return false;
+        }
+
+        private float popupTop() {
+            float height = values.length * ITEM_HEIGHT + 4;
+            float top = boxBottom + 2;
+            if (top + height > CenterScreen.this.height - 4) {
+                // open upwards
+                top = boxBottom - 12 - 2 - height;
+            }
+            return Math.max(4, top);
+        }
+
+        void drawPopup(int mouseX, int mouseY, float alpha) {
+            float top = popupTop();
+            float bottom = top + values.length * ITEM_HEIGHT + 4;
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(0, 0, 200);
+            ShapeRenderer.roundRect(boxLeft, top, boxRight, bottom, 4, ShapeRenderer.alpha(0xFF303134, alpha));
+            ShapeRenderer.roundRectStroke(boxLeft, top, boxRight, bottom, 4, 0.75f,
+                    ShapeRenderer.alpha(0x40FFFFFF, alpha));
+            E current = getter.get();
+            for (int i = 0; i < values.length; i++) {
+                float itemTop = top + 2 + i * ITEM_HEIGHT;
+                boolean itemHovered = mouseX >= boxLeft && mouseX < boxRight &&
+                        mouseY >= itemTop && mouseY < itemTop + ITEM_HEIGHT;
+                if (itemHovered) {
+                    ShapeRenderer.roundRect(boxLeft + 2, itemTop, boxRight - 2, itemTop + ITEM_HEIGHT, 2,
+                            ShapeRenderer.alpha(0x30FFFFFF, alpha));
+                }
+                int color = values[i] == current ? THEME_COLOR : itemHovered ? TAB_SELECTED : LABEL_COLOR;
+                fontRenderer.drawString(namer.apply(values[i]), boxLeft + 6, itemTop + 3,
+                        ShapeRenderer.alpha(color, Math.max(alpha, 0.02f)), false);
+            }
+            GlStateManager.popMatrix();
+        }
+
+        void popupClicked(int mouseX, int mouseY) {
+            float top = popupTop() + 2;
+            if (mouseX >= boxLeft && mouseX < boxRight && mouseY >= top) {
+                int index = (int) ((mouseY - top) / ITEM_HEIGHT);
+                if (index >= 0 && index < values.length) {
+                    playClickSound();
+                    if (values[index] != getter.get()) {
+                        setter.accept(values[index]);
+                        onValueChanged();
+                    }
+                }
+            }
+        }
+
+        /**
+         * For self test: returns the center of the item in the popup.
+         */
+        float[] getItemCenterForTest(int index) {
+            float top = popupTop() + 2 + index * ITEM_HEIGHT;
+            return new float[]{(boxLeft + boxRight) / 2, top + ITEM_HEIGHT / 2f};
+        }
+    }
+
+    /**
      * For self test: returns {rowLeft, rowTop, rowRight, rowBottom, sliderLeft, sliderRight, boxLeft, boxRight}
      * of the option at the given index in the selected tab, from the last frame.
      */
@@ -1180,7 +1324,19 @@ public class CenterScreen extends GuiScreen {
             b[6] = ((InputOption) option).boxLeft;
             b[7] = ((InputOption) option).boxRight;
         }
+        if (option instanceof EnumOption) {
+            b[6] = ((EnumOption<?>) option).boxLeft;
+            b[7] = ((EnumOption<?>) option).boxRight;
+        }
         return b;
+    }
+
+    /**
+     * For self test: the center of an item in the opened dropdown, or null.
+     */
+    @Nullable
+    public float[] getPopupItemCenterForTest(int index) {
+        return mPopup != null ? mPopup.getItemCenterForTest(index) : null;
     }
 
     /**

@@ -21,6 +21,7 @@ package icyllis.modernui.mc;
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.TooltipRenderer;
+import icyllis.modernui.mc.client.WindowModeHandler;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraftforge.common.config.Config;
 
@@ -100,6 +101,12 @@ public final class ModernUIConfig {
         @Config.LangKey("modernui.config.screen.blurBlacklist")
         @Config.Comment("A list of GUI screen superclasses that won't activate blur effect when opened.")
         public String[] blurBlacklist = {"net.minecraft.client.gui.GuiChat"};
+
+        @Config.LangKey("modernui.config.screen.windowMode")
+        @Config.Comment({
+                "Control the window mode, normal mode does nothing.",
+                "When a borderless mode is selected, F11 toggles between it and a normal window."})
+        public WindowModeHandler.WindowMode windowMode = WindowModeHandler.WindowMode.NORMAL;
 
         @Config.LangKey("modernui.config.screen.inventoryPause")
         @Config.Comment("(Beta) Pause the game when inventory (also includes creative mode) opened.")
@@ -320,6 +327,8 @@ public final class ModernUIConfig {
         BlurHandler.sMasterVolumeInactive = (float) s.masterVolumeInactive;
         BlurHandler.sMasterVolumeMinimized = (float) Math.min(s.masterVolumeMinimized, s.masterVolumeInactive);
         ClientEventHandler.sInventoryPause = s.inventoryPause;
+        WindowModeHandler.sWindowMode = s.windowMode != null ? s.windowMode : WindowModeHandler.WindowMode.NORMAL;
+        WindowModeHandler.applyIfChanged();
 
         final Tooltip t = TOOLTIP;
         TooltipRenderer.sTooltip = t.enable;

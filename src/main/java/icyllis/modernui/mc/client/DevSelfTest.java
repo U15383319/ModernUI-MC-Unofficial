@@ -106,6 +106,7 @@ public final class DevSelfTest {
     private boolean mSavedBlurEffect;
     private int mSavedBlurRadius;
     private String[] mSavedBackgroundColor;
+    private WindowModeHandler.WindowMode mSavedWindowMode;
 
     private boolean mPauseOnLostFocus;
     private float mMasterVolume = 1;
@@ -262,6 +263,48 @@ public final class DevSelfTest {
         // GUI scale 1
         step(this::idle, () -> mc.gameSettings.guiScale = 1);
         step(() -> mTicks > 20, () -> capture("world_scale1"));
+        // window modes, the window is checked from outside during each "checking window" pause
+        step(this::idle, () -> {
+            mc.gameSettings.guiScale = 0;
+            resizeWindow(854, 480);
+            mSavedWindowMode = ModernUIConfig.SCREEN.windowMode;
+            mc.displayGuiScreen(new CenterScreen(null));
+        });
+        step(() -> mTicks > 10, () -> {
+            // option 8 of the screen tab is window mode, open the dropdown
+            float[] b = center().getOptionBoundsForTest(8);
+            mouse("click", (int) (b[6] + 10), (int) ((b[1] + b[3]) / 2));
+        });
+        step(() -> mTicks > 5, () -> capture("center_dropdown"));
+        step(this::idle, () -> {
+            // choose windowed borderless
+            float[] item = center().getPopupItemCenterForTest(
+                    WindowModeHandler.WindowMode.WINDOWED_BORDERLESS.ordinal());
+            if (item != null) {
+                mouse("click", (int) item[0], (int) item[1]);
+            }
+            logWindow("WINDOWED_BORDERLESS");
+        });
+        step(() -> mTicks > 60, () -> {
+            ModernUIConfig.SCREEN.windowMode = WindowModeHandler.WindowMode.FULLSCREEN_BORDERLESS;
+            ModernUIConfig.apply();
+            logWindow("FULLSCREEN_BORDERLESS");
+        });
+        step(() -> mTicks > 60, () -> capture("fullscreen_borderless"));
+        step(this::idle, () -> {
+            // F11 should go back to a decorated window
+            mc.toggleFullscreen();
+            logWindow("F11");
+        });
+        step(() -> mTicks > 60, () -> {
+            ModernUIConfig.SCREEN.windowMode = mSavedWindowMode;
+            ConfigManager.sync(ModernUI.ID, Config.Type.INSTANCE);
+            ModernUIConfig.apply();
+            mc.displayGuiScreen(null);
+            logWindow("restored " + mSavedWindowMode);
+        });
+        step(() -> mTicks > 10, () -> {
+        });
         step(this::idle, () -> {
             mc.gameSettings.guiScale = 0;
             mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
@@ -317,6 +360,16 @@ public final class DevSelfTest {
             many.append(cps(0x1F600 + i));
         }
         chat.printChatMessage(new TextComponentString(many.toString()));
+    }
+
+    private static void logWindow(String when) {
+        ModernUI.LOGGER.info(ModernUI.MARKER,
+                "Self test: checking window {}: display {}x{} at ({}, {}), minecraft {}x{}, fullscreen: {}, " +
+                        "undecorated: {}, desktop {}x{}",
+                when, Display.getWidth(), Display.getHeight(), Display.getX(), Display.getY(),
+                Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight,
+                Minecraft.getMinecraft().isFullScreen(), WindowModeHandler.isUndecorated(),
+                Display.getDesktopDisplayMode().getWidth(), Display.getDesktopDisplayMode().getHeight());
     }
 
     private static CenterScreen center() {

@@ -19,6 +19,8 @@
 package icyllis.modernui.mc.mixin;
 
 import icyllis.modernui.mc.client.BlurHandler;
+import icyllis.modernui.mc.client.WindowModeHandler;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,6 +33,16 @@ public abstract class MixinMinecraft {
     /**
      * Limit the framerate when the window is inactive or minimized.
      */
+    /**
+     * F11 toggles between the borderless mode and a normal window, if a borderless mode is selected.
+     */
+    @Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)
+    private void onToggleFullscreen(CallbackInfo ci) {
+        if (WindowModeHandler.onToggleFullscreen()) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "getLimitFramerate", at = @At("RETURN"), cancellable = true)
     private void onGetLimitFramerate(CallbackInfoReturnable<Integer> cir) {
         int limit = BlurHandler.getInactiveFramerateLimit();
