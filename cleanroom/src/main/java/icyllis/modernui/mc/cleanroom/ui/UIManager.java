@@ -106,6 +106,7 @@ public final class UIManager {
     private int mGuiScale;
     private int mButtonState;
     private final StringBuilder mCharInputBuffer = new StringBuilder();
+    private boolean mDrawnThisFrame;
     // SDL system cursors by shape
     private final long[] mCursors = new long[SDLMouse.SDL_SYSTEM_CURSOR_POINTER + 1];
 
@@ -201,10 +202,12 @@ public final class UIManager {
      * Called at the end of each render frame on the main thread.
      */
     public void onRenderTickEnd() {
-        if (mScreen == null || mMinecraft.currentScreen != mScreen) {
-            // keep consuming UI frames (e.g. closing animations) without drawing them
+        if (!mDrawnThisFrame) {
+            // always consume UI frames (e.g. closing animations), even if not drawn, since a frame
+            // may only redraw the dirty region and depends on all previous frames
             render(false);
         }
+        mDrawnThisFrame = false;
     }
 
     private void updateFrame(boolean force) {
@@ -245,13 +248,26 @@ public final class UIManager {
         });
     }
 
-    void onScreenClosed(@Nonnull MuiScreen screen) {
+    void onScreenClosed(@Nonnull MuiScreen screen, @Nullable Runnable onClosed) {
         if (mScreen == screen) {
             mScreen = null;
             mButtonState = 0;
             setCursor(PointerIcon.TYPE_DEFAULT);
-            post(() -> mDecor.removeAllViews());
         }
+        post(() -> {
+            // commits pending input (focus listeners), which may post to the main thread,
+            // then the callback is posted after them
+            View focused = mDecor.findFocus();
+            if (focused != null) {
+                focused.clearFocus();
+            }
+            if (mScreen == null) {
+                mDecor.removeAllViews();
+            }
+            if (onClosed != null) {
+                Core.postOnMainThread(onClosed);
+            }
+        });
     }
 
     // ---- input, main thread ----
@@ -374,6 +390,9 @@ public final class UIManager {
     void render(boolean drawLayer) {
         if (mRoot == null) {
             return;
+        }
+        if (drawLayer) {
+            mDrawnThisFrame = true;
         }
         final ImmediateContext context = Core.requireImmediateContext();
 
@@ -572,9 +591,12 @@ public final class UIManager {
                     mLastFrameTask.close();
                 }
                 mLastFrameTask = task;
-                // wait for the render thread, but don't block forever when no screen is drawn
+                // wait for the render thread to take it, which happens every render frame;
+                // never drop a frame, it may only redraw the dirty region
                 try {
-                    mRenderLock.wait(mScreen != null ? 100 : 20);
+                    while (mLastFrameTask == task && mRunning) {
+                        mRenderLock.wait(1000);
+                    }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }

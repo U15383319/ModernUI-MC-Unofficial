@@ -240,6 +240,12 @@ public final class ModernUIConfig {
         @Config.LangKey("modernui.config.general.emojiShortcodes")
         @Config.Comment("Allow Slack or Discord shortcodes (e.g. :smile:) to be replaced by emoji while typing in chat.")
         public boolean emojiShortcodes = true;
+
+        @Config.LangKey("modernui.config.general.nativeSettings")
+        @Config.Comment({
+                "Use the classic settings center, which is drawn without the Modern UI framework.",
+                "Only matters on Cleanroom, where the framework is available."})
+        public boolean nativeSettings = false;
     }
 
     public static final class Text {

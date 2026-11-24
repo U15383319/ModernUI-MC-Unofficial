@@ -19,9 +19,8 @@
 package icyllis.modernui.mc.cleanroom;
 
 import icyllis.modernui.mc.ModernUI;
-import icyllis.modernui.mc.cleanroom.ui.FrameworkDemo;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkSelfTest;
-import icyllis.modernui.mc.cleanroom.ui.MuiScreen;
+import icyllis.modernui.mc.cleanroom.ui.FrameworkSettings;
 import icyllis.modernui.mc.cleanroom.ui.UIManager;
 import icyllis.modernui.mc.client.WindowModeHandler;
 import net.minecraftforge.common.MinecraftForge;
@@ -56,7 +55,7 @@ public final class ModernUICleanroom {
         ModernUI.onInit("Cleanroom");
         // the Modern UI framework needs Java 17+ and LWJGL 3, which Cleanroom provides
         if (UIManager.initialize()) {
-            ModernUI.sFrameworkScreenFactory = previous -> new MuiScreen(previous, FrameworkDemo::create);
+            ModernUI.sFrameworkSettingsFactory = FrameworkSettings::create;
         }
         FrameworkSelfTest.registerIfEnabled();
     }

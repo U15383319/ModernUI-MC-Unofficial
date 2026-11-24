@@ -18,7 +18,7 @@
 
 package icyllis.modernui.mc.client;
 
-import icyllis.modernui.mc.client.ui.CenterScreen;
+import icyllis.modernui.mc.ModernUI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.fml.client.IModGuiFactory;
@@ -41,7 +41,7 @@ public class ModernUIGuiFactory implements IModGuiFactory {
 
     @Override
     public GuiScreen createConfigGui(GuiScreen parentScreen) {
-        return new CenterScreen(parentScreen);
+        return ModernUI.createSettingsScreen(parentScreen);
     }
 
     @Override

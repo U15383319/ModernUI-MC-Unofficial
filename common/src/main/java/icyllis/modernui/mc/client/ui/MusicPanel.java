@@ -40,7 +40,7 @@ import java.util.Random;
  * track title, play controls, seek bar, volume bar, spectrum with particles, and a playlist
  * of the files in the music folder.
  */
-final class MusicPanel {
+public final class MusicPanel {
 
     private static final int TITLE_COLOR = 0xFF28A3F3;
     private static final int LABEL_COLOR = 0xFFE6E6E6;
@@ -415,7 +415,10 @@ final class MusicPanel {
         mDragging = 0;
     }
 
-    private static void openMusicFolder() {
+    /**
+     * Opens the music folder in the system file manager, call on the main thread.
+     */
+    public static void openMusicFolder() {
         File folder = MusicPlayer.getMusicFolder();
         if (!folder.exists() && !folder.mkdirs()) {
             return;

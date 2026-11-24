@@ -132,118 +132,50 @@ public class CenterScreen extends GuiScreen {
     // ---- options ----
 
     private void buildTabs() {
-        final ModernUIConfig.Screen s = ModernUIConfig.SCREEN;
-        final ModernUIConfig.Tooltip t = ModernUIConfig.TOOLTIP;
-        final ModernUIConfig.Text x = ModernUIConfig.TEXT;
-        final ModernUIConfig.General g = ModernUIConfig.GENERAL;
+        for (SettingsSpec.Tab spec : SettingsSpec.create()) {
+            Tab tab = new Tab(spec.key);
+            for (SettingsSpec.Item item : spec.items) {
+                tab.add(createOption(item));
+            }
+            mTabs.add(tab);
+        }
+    }
 
-        Tab screen = new Tab("modernui.config.screen");
-        screen.add(new CategoryTitle("modernui.center.category.background"));
-        screen.add(new IntOption("modernui.config.screen.animationDuration", 0, 800, 50,
-                () -> s.animationDuration, v -> s.animationDuration = v));
-        screen.add(new ColorListOption("modernui.config.screen.backgroundColor",
-                () -> s.backgroundColor, v -> s.backgroundColor = v));
-        screen.add(new BooleanOption("modernui.config.screen.blurEffect",
-                () -> s.blurEffect, v -> s.blurEffect = v));
-        screen.add(new BooleanOption("modernui.config.screen.blurWithBackground",
-                () -> s.blurWithBackground, v -> s.blurWithBackground = v));
-        screen.add(new IntOption("modernui.config.screen.blurRadius", 2, 18, 1,
-                () -> s.blurRadius, v -> s.blurRadius = v));
-        screen.add(new StringListOption("modernui.config.screen.blurBlacklist",
-                () -> s.blurBlacklist, v -> s.blurBlacklist = v));
-        screen.add(new CategoryTitle("modernui.center.category.window"));
-        screen.add(new EnumOption<>("modernui.config.screen.windowMode", WindowModeHandler.getSupportedModes(),
-                () -> s.windowMode, v -> s.windowMode = v, WindowModeHandler.WindowMode::getDisplayName));
-        screen.add(new IntOption("modernui.config.screen.framerateInactive", 0, 255, 5,
-                () -> s.framerateInactive, v -> s.framerateInactive = v));
-        screen.add(new IntOption("modernui.config.screen.framerateMinimized", 0, 255, 5,
-                () -> s.framerateMinimized, v -> s.framerateMinimized = v));
-        screen.add(new DoubleOption("modernui.config.screen.masterVolumeInactive", 0, 1, 0.05, 2,
-                () -> s.masterVolumeInactive, v -> s.masterVolumeInactive = v));
-        screen.add(new DoubleOption("modernui.config.screen.masterVolumeMinimized", 0, 1, 0.05, 2,
-                () -> s.masterVolumeMinimized, v -> s.masterVolumeMinimized = v));
-        screen.add(new BooleanOption("modernui.config.screen.inventoryPause",
-                () -> s.inventoryPause, v -> s.inventoryPause = v));
-        mTabs.add(screen);
-
-        Tab tooltip = new Tab("modernui.config.tooltip");
-        tooltip.add(new CategoryTitle("modernui.center.category.tooltipStyle"));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.enable",
-                () -> t.enable, v -> t.enable = v));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.roundedShape",
-                () -> t.roundedShape, v -> t.roundedShape = v));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.centerTitle",
-                () -> t.centerTitle, v -> t.centerTitle = v));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.titleBreak",
-                () -> t.titleBreak, v -> t.titleBreak = v));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.exactPositioning",
-                () -> t.exactPositioning, v -> t.exactPositioning = v));
-        tooltip.add(new CategoryTitle("modernui.center.category.tooltipColors"));
-        tooltip.add(new ColorListOption("modernui.config.tooltip.colorFill",
-                () -> t.colorFill, v -> t.colorFill = v));
-        tooltip.add(new ColorListOption("modernui.config.tooltip.colorStroke",
-                () -> t.colorStroke, v -> t.colorStroke = v));
-        tooltip.add(new BooleanOption("modernui.config.tooltip.adaptiveColors",
-                () -> t.adaptiveColors, v -> t.adaptiveColors = v));
-        tooltip.add(new IntOption("modernui.config.tooltip.borderCycleTime", 0, 5000, 100,
-                () -> t.borderCycleTime, v -> t.borderCycleTime = v));
-        tooltip.add(new CategoryTitle("modernui.center.category.tooltipShape"));
-        tooltip.add(new DoubleOption("modernui.config.tooltip.borderWidth", 0.5, 2.5, 0.05, 2,
-                () -> t.borderWidth, v -> t.borderWidth = v));
-        tooltip.add(new DoubleOption("modernui.config.tooltip.cornerRadius", 0, 8, 0.5, 1,
-                () -> t.cornerRadius, v -> t.cornerRadius = v));
-        tooltip.add(new DoubleOption("modernui.config.tooltip.shadowRadius", 0, 32, 1, 0,
-                () -> t.shadowRadius, v -> t.shadowRadius = v));
-        tooltip.add(new DoubleOption("modernui.config.tooltip.shadowOpacity", 0, 1, 0.05, 2,
-                () -> t.shadowOpacity, v -> t.shadowOpacity = v));
-        mTabs.add(tooltip);
-
-        Tab text = new Tab("modernui.config.text");
-        text.add(new CategoryTitle("modernui.center.category.font"));
-        text.add(new BooleanOption("modernui.config.text.enable",
-                () -> x.enable, v -> x.enable = v));
-        text.add(new StringOption("modernui.config.text.firstFontFamily",
-                () -> x.firstFontFamily, v -> x.firstFontFamily = v));
-        text.add(new StringListOption("modernui.config.text.fallbackFontFamilyList",
-                () -> x.fallbackFontFamilyList, v -> x.fallbackFontFamilyList = v));
-        text.add(new StringListOption("modernui.config.text.fontRegistrationList",
-                () -> x.fontRegistrationList, v -> x.fontRegistrationList = v));
-        text.add(new BooleanOption("modernui.config.text.colorEmoji",
-                () -> x.colorEmoji, v -> x.colorEmoji = v));
-        text.add(new BooleanOption("modernui.config.text.antiAliasing",
-                () -> x.antiAliasing, v -> x.antiAliasing = v));
-        text.add(new BooleanOption("modernui.config.text.autoHinting",
-                () -> x.autoHinting, v -> x.autoHinting = v));
-        text.add(new CategoryTitle("modernui.center.category.textLayout"));
-        text.add(new DoubleOption("modernui.config.text.baseFontSize", 6.5, 9.5, 0.5, 1,
-                () -> x.baseFontSize, v -> x.baseFontSize = v));
-        text.add(new DoubleOption("modernui.config.text.baselineShift", 4, 10, 0.5, 1,
-                () -> x.baselineShift, v -> x.baselineShift = v));
-        text.add(new DoubleOption("modernui.config.text.shadowOffset", 0.2, 2, 0.1, 1,
-                () -> x.shadowOffset, v -> x.shadowOffset = v));
-        text.add(new IntOption("modernui.config.text.cacheLifespan", 2, 15, 1,
-                () -> x.cacheLifespan, v -> x.cacheLifespan = v));
-        mTabs.add(text);
-
-        Tab general = new Tab("modernui.config.general");
-        general.add(new CategoryTitle("modernui.center.category.extension"));
-        general.add(new BooleanOption("modernui.config.general.ding",
-                () -> g.ding, v -> g.ding = v));
-        general.add(new BooleanOption("modernui.config.general.zoom",
-                () -> g.zoom, v -> g.zoom = v));
-        general.add(new BooleanOption("modernui.config.general.smoothScrolling",
-                () -> g.smoothScrolling, v -> g.smoothScrolling = v));
-        general.add(new BooleanOption("modernui.config.general.textFieldUndo",
-                () -> g.textFieldUndo, v -> g.textFieldUndo = v));
-        general.add(new BooleanOption("modernui.config.general.guiScaleSlider",
-                () -> g.guiScaleSlider, v -> g.guiScaleSlider = v));
-        general.add(new BooleanOption("modernui.config.general.emojiShortcodes",
-                () -> g.emojiShortcodes, v -> g.emojiShortcodes = v));
-        mTabs.add(general);
-
-        Tab music = new Tab("modernui.center.tab.music");
-        music.add(new MusicOption());
-        mTabs.add(music);
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Nonnull
+    private Option createOption(@Nonnull SettingsSpec.Item item) {
+        if (item instanceof SettingsSpec.Category) {
+            return new CategoryTitle(item.key);
+        }
+        if (item instanceof SettingsSpec.BoolItem) {
+            SettingsSpec.BoolItem b = (SettingsSpec.BoolItem) item;
+            return new BooleanOption(b.key, b.getter, b.setter);
+        }
+        if (item instanceof SettingsSpec.IntItem) {
+            SettingsSpec.IntItem i = (SettingsSpec.IntItem) item;
+            return new IntOption(i.key, i.min, i.max, i.step, i.getter, i.setter);
+        }
+        if (item instanceof SettingsSpec.DoubleItem) {
+            SettingsSpec.DoubleItem d = (SettingsSpec.DoubleItem) item;
+            return new DoubleOption(d.key, d.min, d.max, d.step, d.decimals, d.getter, d.setter);
+        }
+        if (item instanceof SettingsSpec.StringItem) {
+            SettingsSpec.StringItem str = (SettingsSpec.StringItem) item;
+            return new StringOption(str.key, str.getter, str.setter);
+        }
+        if (item instanceof SettingsSpec.StringListItem) {
+            SettingsSpec.StringListItem l = (SettingsSpec.StringListItem) item;
+            return l.colors ? new ColorListOption(l.key, l.getter, l.setter)
+                    : new StringListOption(l.key, l.getter, l.setter);
+        }
+        if (item instanceof SettingsSpec.EnumItem) {
+            SettingsSpec.EnumItem e = (SettingsSpec.EnumItem) item;
+            return new EnumOption(e.key, e.values, e.getter, e.setter, e.namer);
+        }
+        if (item instanceof SettingsSpec.MusicItem) {
+            return new MusicOption();
+        }
+        throw new IllegalArgumentException(item.getClass().getName());
     }
 
     /**

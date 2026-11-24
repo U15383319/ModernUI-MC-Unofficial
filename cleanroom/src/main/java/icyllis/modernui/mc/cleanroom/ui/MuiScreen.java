@@ -37,6 +37,8 @@ public class MuiScreen extends GuiScreen {
     @Nullable
     private final GuiScreen mPrevious;
     private final Function<Context, View> mContent;
+    @Nullable
+    private final Runnable mOnClosed;
     private boolean mOpened;
 
     /**
@@ -44,8 +46,18 @@ public class MuiScreen extends GuiScreen {
      * @param content  creates the content view on the UI thread
      */
     public MuiScreen(@Nullable GuiScreen previous, @Nonnull Function<Context, View> content) {
+        this(previous, content, null);
+    }
+
+    /**
+     * @param onClosed called on the main thread after the screen is closed, and after the views
+     *                 have lost focus (e.g. pending text input is committed)
+     */
+    public MuiScreen(@Nullable GuiScreen previous, @Nonnull Function<Context, View> content,
+                     @Nullable Runnable onClosed) {
         mPrevious = previous;
         mContent = content;
+        mOnClosed = onClosed;
     }
 
     @Nullable
@@ -66,14 +78,25 @@ public class MuiScreen extends GuiScreen {
     @Override
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
+        // the content is created again if this screen is shown again (e.g. back from a sub screen)
+        mOpened = false;
         UIManager manager = UIManager.getInstance();
         if (manager != null) {
-            manager.onScreenClosed(this);
+            manager.onScreenClosed(this, mOnClosed);
+        } else if (mOnClosed != null) {
+            mOnClosed.run();
         }
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        // the same background as the native settings center; without a world, Minecraft doesn't
+        // clear the framebuffer, so it must be filled
+        if (mc.world != null) {
+            drawDefaultBackground();
+        } else {
+            drawRect(0, 0, width, height, 0xFF191A1C);
+        }
         UIManager manager = UIManager.getInstance();
         if (manager != null) {
             manager.render(true);

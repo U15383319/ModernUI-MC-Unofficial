@@ -19,6 +19,7 @@
 package icyllis.modernui.mc;
 
 import icyllis.modernui.mc.client.ClientEventHandler;
+import icyllis.modernui.mc.client.ui.CenterScreen;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
@@ -27,6 +28,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
 
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.function.Function;
 
@@ -43,11 +45,23 @@ public final class ModernUI {
     public static final Marker MARKER = MarkerManager.getMarker("Core");
 
     /**
-     * Creates a screen made of Modern UI framework views, from the previous screen.
+     * Creates the settings center made of Modern UI framework views, from the previous screen.
      * Only available on Cleanroom, where the framework can run; null otherwise.
      */
     @Nullable
-    public static volatile Function<GuiScreen, GuiScreen> sFrameworkScreenFactory;
+    public static volatile Function<GuiScreen, GuiScreen> sFrameworkSettingsFactory;
+
+    /**
+     * Creates the settings center: the framework version if available, otherwise the native one.
+     */
+    @Nonnull
+    public static GuiScreen createSettingsScreen(@Nullable GuiScreen previous) {
+        Function<GuiScreen, GuiScreen> factory = sFrameworkSettingsFactory;
+        if (factory != null && !ModernUIConfig.GENERAL.nativeSettings) {
+            return factory.apply(previous);
+        }
+        return new CenterScreen(previous);
+    }
 
     private ModernUI() {
     }

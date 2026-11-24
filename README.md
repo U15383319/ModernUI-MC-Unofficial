@@ -48,9 +48,13 @@ Cleanroom 版内置了原版使用的 ModernUI 框架（modernui-core 3.13.0 + A
 - 视图运行在独立的 UI 线程上，绘制命令录制到 Arc3D Granite 表面，由游戏渲染线程提交并叠加到画面上
 - 鼠标（移动、按键、滚轮）与键盘（按键、字符输入）事件转发给视图；支持复制粘贴、文本/手形光标
 - 框架原本依赖 GLFW 创建窗口和计时，Cleanroom 使用 SDL3，因此用 Mixin 替换了框架中这部分代码，运行时不需要 GLFW
-- `MuiScreen` 是承载框架视图的 1.12.2 界面；在游戏中按 **Ctrl+Shift+K** 可以打开一个框架控件演示页
+- `MuiScreen` 是承载框架视图的 1.12.2 界面
 
-设置中心等界面目前仍是两个版本共用的原生实现，尚未改写为框架视图。
+**设置中心（框架版）**：Cleanroom 版的设置中心用框架视图重写，样式参照原版 ModernUI：
+左侧 Material 3 导航栏（图标 + 标签），右侧可滚动的分类卡片；开关、带滑块的数值输入、文本/列表输入（颜色列表带色块预览）、
+下拉框，悬停显示说明；音乐页有频谱、进度条、播放控制、音量和播放列表。修改即时生效，关闭时保存。
+两个版本的设置项定义在同一处（`SettingsSpec`），原生设置中心也由它生成；
+"通用"页中的"经典设置中心"可切换回原生实现（Forge 版始终使用原生实现）。
 
 文字引擎只作用于 `Minecraft.fontRenderer`，附魔台的标准银河字母和 Forge 加载界面不受影响。
 字体默认依次尝试 Source Han Sans CN Medium、Noto Sans、Segoe UI、San Francisco、Open Sans、
@@ -59,14 +63,14 @@ Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过�
 TTC 字体集合在 Java 8 上只能注册第一个字体。
 
 在游戏中按 **Ctrl+K**，或在模组列表中点击 Config，可以打开设置中心。配置保存在
-`config/ModernUI/client.cfg`，设置中心右下角的"配置文件..."会打开 Forge 自动生成的配置界面。
+`config/ModernUI/client.cfg`，设置中心里的"配置文件..."按钮会打开 Forge 自动生成的配置界面。
 
 ## 尚未移植
 
 - 文字引擎的高级部分：SDF 世界文字渲染、位图字体
 - 窗口模式中的"最大化（带边框）"（LWJGL2 没有最大化接口）；音乐播放器的 MP3/FLAC 格式与系统文件选择框
 - Forge 版不包含 ModernUI 框架（需要 Java 17+ 与 LWJGL3），框架只在 Cleanroom 版中提供
-- Cleanroom 版的设置中心尚未改用框架视图实现；框架的 Emoji 字体与自定义字体尚未接入（框架内文字使用系统字体）
+- 框架的 Emoji 字体与自定义字体尚未接入（框架内文字使用系统字体）；框架版设置中心暂无原版的"恢复默认值"右键菜单
 
 ## 构建与运行
 
@@ -99,8 +103,8 @@ cd cleanroom
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.forge.ModernUIPlugin -Dmodernui.dev.selfTest=true"
 ```
 
-Cleanroom 版的框架自检（打开模组列表与框架演示页，模拟点击、拖动、输入、复制，截图后退出；
-会暂时使用系统剪贴板，结束时恢复）：
+Cleanroom 版的框架自检（打开框架版设置中心，模拟点击开关、拖动滑块、输入数值、悬停说明、切换所有页面、播放音乐，
+检查关闭时保存，截图后恢复原配置并退出）：
 
 ```
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.cleanroom.ModernUIPlugin -Dmodernui.dev.frameworkTest=true"

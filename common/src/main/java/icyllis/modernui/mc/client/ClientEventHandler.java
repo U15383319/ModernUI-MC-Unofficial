@@ -142,12 +142,7 @@ public final class ClientEventHandler {
         if (OPEN_CONFIG_KEY.isPressed()) {
             final Minecraft mc = Minecraft.getMinecraft();
             if (mc.currentScreen == null) {
-                // Ctrl+Shift+K opens the framework demo when the framework is available (Cleanroom)
-                if (GuiScreen.isShiftKeyDown() && ModernUI.sFrameworkScreenFactory != null) {
-                    mc.displayGuiScreen(ModernUI.sFrameworkScreenFactory.apply(null));
-                } else {
-                    mc.displayGuiScreen(new CenterScreen(null));
-                }
+                mc.displayGuiScreen(ModernUI.createSettingsScreen(null));
             }
         }
     }
