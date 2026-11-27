@@ -22,10 +22,12 @@ import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.MuiModApi;
 import icyllis.modernui.mc.MuiScreen;
 import icyllis.modernui.mc.ResourcesStore;
+import icyllis.modernui.mc.SimpleScreen;
 import icyllis.modernui.mc.StillAlive;
 import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkSelfTest;
+import icyllis.modernui.mc.cleanroom.ui.KeyMapper;
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.WindowModeHandler;
 import icyllis.modernui.mc.text.ModernTextEngine;
@@ -36,6 +38,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraftforge.client.event.GuiOpenEvent;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.event.ConfigChangedEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -43,7 +46,9 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.input.Keyboard;
 
 import javax.annotation.Nullable;
 
@@ -131,6 +136,38 @@ public final class ModernUICleanroom {
             } else {
                 manager.onRenderTickEnd();
             }
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiKeyboardInput(GuiScreenEvent.KeyboardInputEvent.Pre event) {
+        if (event.getGui() instanceof MuiScreen) {
+            return;
+        }
+        int key = Keyboard.getEventKey();
+        if (key == Keyboard.KEY_NONE) {
+            return;
+        }
+        UIManager manager = UIManager.getInstanceOrNull();
+        if (manager != null) {
+            manager.onPreKeyInput(KeyMapper.toGlfw(key), key,
+                    Keyboard.getEventKeyState(), Keyboard.isRepeatEvent(), SimpleScreen.getModifiers());
+        }
+    }
+
+    @SubscribeEvent
+    public void onKeyInput(InputEvent.KeyInputEvent event) {
+        if (Minecraft.getMinecraft().currentScreen != null) {
+            return;
+        }
+        int key = Keyboard.getEventKey();
+        if (key == Keyboard.KEY_NONE) {
+            return;
+        }
+        UIManager manager = UIManager.getInstanceOrNull();
+        if (manager != null) {
+            manager.onPreKeyInput(KeyMapper.toGlfw(key), key,
+                    Keyboard.getEventKeyState(), Keyboard.isRepeatEvent(), SimpleScreen.getModifiers());
         }
     }
 

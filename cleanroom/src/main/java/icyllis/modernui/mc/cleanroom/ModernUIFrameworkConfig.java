@@ -166,7 +166,7 @@ public final class ModernUIFrameworkConfig {
     public static final class DeveloperConfig {
 
         @Config.LangKey("modernui.center.system.developerMode")
-        @Config.Comment("Enable developer mode (debug shortcuts Ctrl+Shift+Y/P/N/F/O/T/G and extra options).")
+        @Config.Comment("Enable developer mode (debug shortcuts Ctrl+Shift+Y/P/N/F/O/T/G/M and extra options).")
         public boolean developerMode = false;
     }
 

@@ -252,3 +252,15 @@ modernui.center.text.bitmapOffset=位图字形偏移
 modernui.center.text.bitmapOffset.tooltip=资源包位图字形的水平偏移量（GUI 像素）。
 modernui.center.text.outlineOffset=描边偏移
 modernui.center.text.outlineOffset.tooltip=SDF 描边着色器不可用时的回退描边偏移量。
+modernui.config.tooltip.arrowScrollFactor=方向键滚动系数
+modernui.config.tooltip.arrowScrollFactor.tooltip=按上下方向键滚动过长提示框时的滚动距离。（0 = 关闭）
+modernui.config.general.dingSound=加载提示音
+modernui.config.general.dingSound.tooltip=游戏加载完成时播放的自定义音效 ID（留空使用默认经验球拾取音效）。
+modernui.config.general.dingVolume=加载提示音量
+modernui.config.general.dingVolume.tooltip=游戏加载完成时“叮”提示音的播放音量。
+modernui.center.tooltip.arrowScrollFactor=方向键滚动系数
+modernui.center.tooltip.arrowScrollFactor.tooltip=按上下方向键滚动过长提示框时的滚动距离。（0 = 关闭）
+modernui.center.extension.dingSound=加载提示音
+modernui.center.extension.dingSound.tooltip=游戏加载完成时播放的自定义音效 ID（留空使用默认经验球拾取音效）。
+modernui.center.extension.dingVolume=加载提示音量
+modernui.center.extension.dingVolume.tooltip=游戏加载完成时“叮”提示音的播放音量。

@@ -27,6 +27,9 @@ import icyllis.modernui.mc.ModernUIConfig;
 import icyllis.modernui.mc.MuiModApi;
 import icyllis.modernui.mc.SimpleScreen;
 import icyllis.modernui.mc.UIManager;
+import icyllis.modernui.mc.client.BlurHandler;
+import icyllis.modernui.mc.client.OptiFineIntegration;
+import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.client.music.MusicPlayer;
 import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.mc.ui.CenterFragment2;
@@ -44,12 +47,15 @@ import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.GameSettings;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.SoundCategory;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
 import net.minecraftforge.fml.client.GuiModList;
+import net.minecraftforge.fml.client.config.GuiUtils;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
@@ -250,6 +256,24 @@ public final class FrameworkSelfTest {
             ModernTextEngine.getInstance().onDebugDump(new java.io.PrintWriter(sw));
             log("text engine dump:\n" + sw);
         });
+        // Verify Block 3: tall rarity-adaptive tooltip + smooth arrow-key scrolling + radial blur shader compile
+        wait(() -> mTicks > 5, () -> mc.displayGuiScreen(new TooltipTestScreen()));
+        wait(() -> mTicks > 10, () -> {
+            log("tooltip top scroll=" + TooltipRenderer.INSTANCE.getScroll());
+            mPendingCapture = "tooltip_top";
+        });
+        wait(() -> mTicks > 3, () -> TooltipRenderer.INSTANCE.updateArrowMovement(3));
+        wait(() -> mTicks > 15, () -> {
+            log("tooltip scrolled offset=" + TooltipRenderer.INSTANCE.getScroll());
+            mPendingCapture = "tooltip_scrolled";
+            boolean on = BlurHandler.INSTANCE.toggleRadialBlur();
+            boolean activeOn = BlurHandler.INSTANCE.isRadialBlurActive();
+            boolean off = BlurHandler.INSTANCE.toggleRadialBlur();
+            boolean activeOff = BlurHandler.INSTANCE.isRadialBlurActive();
+            log("radial blur toggle: on=" + on + "/" + activeOn + ", off=" + off + "/" + activeOff +
+                    ", optifine=" + OptiFineIntegration.isOptiFineLoaded() +
+                    ", shaderPack=" + OptiFineIntegration.isShaderPackLoaded());
+        });
         wait(() -> mTicks > 5, () -> mc.displayGuiScreen(new GuiMainMenu()));
         wait(() -> mTicks > 10, () -> {
             log("finished");
@@ -367,6 +391,39 @@ public final class FrameworkSelfTest {
                     "Unicode Wrap 测试：Modern UI supports ICU4J line breaking across English words, 中文句子, 日本語テキスト, and emoji 😀🎉 without splitting clusters.",
                     x, y, boxW, 0xFFECEFF1);
 
+            super.drawScreen(mouseX, mouseY, partialTicks);
+        }
+    }
+
+    /**
+     * Exercises Block 3 TooltipRenderer enhancements: Epic rarity adaptive border,
+     * centered title + title break, and tall tooltip smooth arrow-key scrolling.
+     */
+    private static final class TooltipTestScreen extends GuiScreen {
+
+        private final ItemStack mStack = new ItemStack(Items.GOLDEN_APPLE, 1, 1);
+        private final List<String> mLines = new ArrayList<>();
+
+        TooltipTestScreen() {
+            mLines.add("Enchanted Golden Apple — 附魔金苹果");
+            mLines.add("§7Rarity: §dEpic §7(Adaptive border derived from EnumRarity)");
+            mLines.add("§8Use Up/Down arrow keys to smoothly scroll tall tooltips");
+            mLines.add("");
+            for (int i = 1; i <= 34; i++) {
+                String color = (i % 3 == 0) ? "§b" : (i % 3 == 1 ? "§e" : "§a");
+                mLines.add(color + "Line " + i + " §f— Modern UI Tooltip Smooth Scroll Entry 条目 #" + i);
+            }
+            mLines.add("§6End of Tall Tooltip (Bottom Reached)");
+        }
+
+        @Override
+        public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+            drawRect(0, 0, width, height, 0xFF141820);
+            mc.fontRenderer.drawStringWithShadow(
+                    "§fTooltipRenderer Self-Test (scroll=" +
+                            String.format(java.util.Locale.ROOT, "%.1f", TooltipRenderer.INSTANCE.getScroll()) + ")",
+                    12, 10, 0xFFFFFFFF);
+            GuiUtils.drawHoveringText(mStack, mLines, 24, 36, width, height, -1, mc.fontRenderer);
             super.drawScreen(mouseX, mouseY, partialTicks);
         }
     }

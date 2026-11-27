@@ -211,13 +211,27 @@ public final class ModernUIConfig {
         @Config.LangKey("modernui.config.tooltip.adaptiveColors")
         @Config.Comment("When true, tooltip border colors adapt to item's name and rarity.")
         public boolean adaptiveColors = true;
+
+        @Config.LangKey("modernui.config.tooltip.arrowScrollFactor")
+        @Config.Comment("Amount to scroll a tall tooltip when pressing Up/Down arrow keys. (0 = OFF)")
+        @Config.RangeInt(min = 0, max = 180)
+        public int arrowScrollFactor = 60;
     }
 
     public static final class General {
 
         @Config.LangKey("modernui.config.general.ding")
-        @Config.Comment("Play a sound effect when the game is loaded.")
+        @Config.Comment("Play a sound effect and flash the window when the game is loaded.")
         public boolean ding = true;
+
+        @Config.LangKey("modernui.config.general.dingSound")
+        @Config.Comment("Custom sound event ID to play when loaded (empty = entity.experience_orb.pickup).")
+        public String dingSound = "";
+
+        @Config.LangKey("modernui.config.general.dingVolume")
+        @Config.Comment("Volume of the ding sound effect when the game finishes loading.")
+        @Config.RangeDouble(min = 0, max = 1)
+        public double dingVolume = 0.25;
 
         @Config.LangKey("modernui.config.general.zoom")
         @Config.Comment({
@@ -352,9 +366,12 @@ public final class ModernUIConfig {
         TooltipRenderer.sShadowRadius = (float) t.shadowRadius;
         TooltipRenderer.sShadowAlpha = (float) t.shadowOpacity;
         TooltipRenderer.sAdaptiveColors = t.adaptiveColors;
+        TooltipRenderer.sArrowScrollFactor = Math.max(0, Math.min(t.arrowScrollFactor, 180));
 
         final General g = GENERAL;
         ClientEventHandler.sDing = g.ding;
+        ClientEventHandler.sDingSound = g.dingSound != null ? g.dingSound.trim() : "";
+        ClientEventHandler.sDingVolume = (float) Math.max(0.0, Math.min(g.dingVolume, 1.0));
         ClientEventHandler.sZoom = g.zoom;
         ClientEventHandler.sSmoothScrolling = g.smoothScrolling;
         ClientEventHandler.sTextFieldUndo = g.textFieldUndo;

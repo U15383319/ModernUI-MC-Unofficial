@@ -59,6 +59,8 @@ import icyllis.modernui.lifecycle.ViewModelStore;
 import icyllis.modernui.lifecycle.ViewModelStoreOwner;
 import icyllis.modernui.mc.cleanroom.ModernUIFrameworkConfig;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
+import icyllis.modernui.mc.client.BlurHandler;
+import icyllis.modernui.mc.client.OptiFineIntegration;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.resources.TypedValue;
@@ -619,7 +621,7 @@ public final class UIManager implements LifecycleOwner {
         root.enqueueInputEvent(event);
     }
 
-    void onPreKeyInput(int glfwKey, int lwjglKey, boolean pressed, boolean repeat, int mods) {
+    public void onPreKeyInput(int glfwKey, int lwjglKey, boolean pressed, boolean repeat, int mods) {
         MuiModApi.dispatchOnPreKeyInput(glfwKey, lwjglKey, pressed, repeat, mods);
         if (!pressed || repeat || !ModernUIFrameworkConfig.isDeveloperMode()) {
             return;
@@ -636,6 +638,7 @@ public final class UIManager implements LifecycleOwner {
             }
             case GLFW_KEY_P -> dump();
             case GLFW_KEY_O -> mNoRender = !mNoRender;
+            case GLFW_KEY_M -> BlurHandler.INSTANCE.toggleRadialBlur();
             case GLFW_KEY_F -> System.gc();
             case GLFW_KEY_T -> ModernTextEngine.getInstance().dumpLayoutCache();
             case GLFW_KEY_G -> ModernTextEngine.getInstance().getGlyphManager().dumpAtlasesToDisk();
@@ -814,6 +817,10 @@ public final class UIManager implements LifecycleOwner {
         int coreMem = LayoutCache.getMemoryUsage();
         pw.printf("LayoutCore: Count=%d, Size=%s (%d bytes)%n",
                 coreN, TextUtils.binaryCompact(coreMem), coreMem);
+        pw.printf("OptiFine: Loaded=%s, ShaderPack=%s, RadialBlur=%s%n",
+                OptiFineIntegration.isOptiFineLoaded(),
+                OptiFineIntegration.isShaderPackLoaded(),
+                BlurHandler.INSTANCE.isRadialBlurActive());
 
         MuiModApi.dispatchOnDebugDump(pw);
     }

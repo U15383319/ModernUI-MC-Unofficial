@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.RenderTooltipEvent;
@@ -49,7 +50,7 @@ import java.util.List;
  * {@link RenderTooltipEvent.PostBackground} and {@link RenderTooltipEvent.PostText}
  * events are still posted for compatibility with other mods.
  */
-public final class TooltipRenderer {
+public final class TooltipRenderer implements ScrollController.IListener {
 
     public static final TooltipRenderer INSTANCE = new TooltipRenderer();
 
@@ -69,6 +70,7 @@ public final class TooltipRenderer {
     public static volatile boolean sRoundedShapes = true;
     public static volatile boolean sCenterTitle = true;
     public static volatile boolean sTitleBreak = true;
+    public static volatile int sArrowScrollFactor = 60;
 
     private static final int H_BORDER = 4;
     private static final int V_BORDER = 4;
@@ -97,6 +99,10 @@ public final class TooltipRenderer {
     // the time point when marquee is at top or bottom
     private long mMarqueeEndMillis;
 
+    // arrow key smooth scrolling
+    private int mPendingArrowMove;
+    private final ScrollController mScroller = new ScrollController(this);
+
     private boolean mFrameGap;
     private long mCurrTimeMillis;
     private long mCurrDeltaMillis;
@@ -118,18 +124,44 @@ public final class TooltipRenderer {
         if (mDraw) {
             mDraw = false;
             if (mFrameGap) {
+                mScroller.scrollTo(0);
+                mScroller.abortAnimation();
                 mMarqueeEndMillis = timeMillis;
+                // default is auto scrolling
                 mMarqueeDir = 1;
-                mScroll = 0;
             }
             mFrameGap = false;
         } else {
             mFrameGap = true;
             mLastSeenItem = null;
             mLastSeenTitle = null;
+            mPendingArrowMove = 0;
         }
         mCurrTimeMillis = timeMillis;
         mCurrDeltaMillis = deltaMillis;
+    }
+
+    /**
+     * Queues a manual vertical scroll step from Up (-1) or Down (+1) arrow keys.
+     */
+    public void updateArrowMovement(int move) {
+        if (sArrowScrollFactor > 0) {
+            mPendingArrowMove += move;
+        }
+    }
+
+    /**
+     * Returns the current vertical scroll offset of the active tooltip.
+     */
+    public float getScroll() {
+        return mScroll;
+    }
+
+    @Override
+    public void onScrollAmountUpdated(ScrollController controller, float amount) {
+        // stop auto scrolling when user manually scrolls
+        mMarqueeDir = 0;
+        mScroll = amount;
     }
 
     // compute a gradient for the given item
@@ -139,20 +171,28 @@ public final class TooltipRenderer {
                 mUseSpectrum = true;
                 return;
             }
-            IntLinkedOpenHashSet colors = collectColors(title);
+            int baseColor = -1;
+            try {
+                EnumRarity rarity = item.getRarity();
+                if (rarity != null && rarity != EnumRarity.COMMON && rarity.color != null) {
+                    int idx = rarity.color.getColorIndex();
+                    if (idx >= 0 && idx < FORMATTING_COLORS.length) {
+                        baseColor = FORMATTING_COLORS[idx];
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            IntLinkedOpenHashSet colors = collectColors(title, baseColor);
             if (!colors.isEmpty()) {
                 ArrayList<float[]> hsvColors = new ArrayList<>(16);
                 for (IntIterator it = colors.iterator(); it.hasNext(); ) {
                     int c = it.nextInt();
                     float[] hsv = new float[3];
                     ColorUtil.RGBToHSV(c, hsv);
-                    // discard colors with low saturation or brightness
-                    if (hsv[1] >= 0.3f && hsv[2] >= 0.4f) {
-                        // reduce saturation and brightness
-                        hsv[1] = Math.min(hsv[1], 0.9f);
-                        hsv[2] = Math.min(hsv[2], 0.85f);
-                        hsvColors.add(hsv);
-                    }
+                    // reduce saturation and clamp brightness (matching upstream ModernUI-MC)
+                    hsv[1] = Math.min(hsv[1], 0.9f);
+                    hsv[2] = Math.max(0.2f, Math.min(hsv[2], 0.85f));
+                    hsvColors.add(hsv);
                 }
                 if (!hsvColors.isEmpty()) {
                     int size = hsvColors.size();
@@ -206,21 +246,22 @@ public final class TooltipRenderer {
     }
 
     /**
-     * Collects the colors of visible characters that are affected by formatting codes.
+     * Collects the colors of visible characters that are affected by formatting codes or item rarity.
      */
     @Nonnull
-    private static IntLinkedOpenHashSet collectColors(@Nonnull String text) {
+    private static IntLinkedOpenHashSet collectColors(@Nonnull String text, int baseColor) {
         IntLinkedOpenHashSet colors = new IntLinkedOpenHashSet(16);
-        int current = -1;
+        int current = baseColor;
         final int len = text.length();
         for (int i = 0; i < len; i++) {
             char c = text.charAt(i);
             if (c == '§' && i + 1 < len) {
-                int idx = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(++i)));
+                char code = Character.toLowerCase(text.charAt(++i));
+                int idx = "0123456789abcdef".indexOf(code);
                 if (idx >= 0) {
                     current = FORMATTING_COLORS[idx];
-                } else if (Character.toLowerCase(text.charAt(i)) == 'r') {
-                    current = -1;
+                } else if (code == 'r') {
+                    current = baseColor;
                 }
             } else if (current != -1 && !Character.isWhitespace(c)) {
                 if (colors.add(current) && colors.size() >= 16) {
@@ -229,6 +270,81 @@ public final class TooltipRenderer {
             }
         }
         return colors;
+    }
+
+    /**
+     * Returns a packed formatting mask if the line uses a single uniform style, or {@code -1} if empty or multi-style.
+     */
+    private static int findSingleStyle(@Nonnull String line) {
+        int currentColor = 15; // default white
+        int currentFormat = 0; // bit 0=bold,1=italic,2=underline,3=strike,4=obf
+        int seenStyle = -1;
+        int visibleCount = 0;
+        final int len = line.length();
+        for (int i = 0; i < len; i++) {
+            char c = line.charAt(i);
+            if (c == '§' && i + 1 < len) {
+                char code = Character.toLowerCase(line.charAt(++i));
+                int colorIdx = "0123456789abcdef".indexOf(code);
+                if (colorIdx >= 0) {
+                    currentColor = colorIdx;
+                    currentFormat = 0;
+                } else if (code == 'l') {
+                    currentFormat |= 1;
+                } else if (code == 'o') {
+                    currentFormat |= 2;
+                } else if (code == 'n') {
+                    currentFormat |= 4;
+                } else if (code == 'm') {
+                    currentFormat |= 8;
+                } else if (code == 'k') {
+                    currentFormat |= 16;
+                } else if (code == 'r') {
+                    currentColor = 15;
+                    currentFormat = 0;
+                }
+            } else if (!Character.isWhitespace(c)) {
+                int style = (currentFormat << 4) | currentColor;
+                if (seenStyle == -1) {
+                    seenStyle = style;
+                } else if (seenStyle != style) {
+                    return -1;
+                }
+                if (++visibleCount > 50) {
+                    break;
+                }
+            }
+        }
+        return seenStyle;
+    }
+
+    /**
+     * Mirrors upstream title-gap heuristic: always true for ItemStack tooltips with multiple lines,
+     * and true for non-ItemStack tooltips whose first three lines contain distinct styles.
+     */
+    private static boolean shouldShowTitleGap(@Nonnull ItemStack stack,
+                                              @Nonnull List<String> lines,
+                                              int titleLinesCount) {
+        if (lines.size() <= titleLinesCount) {
+            return false;
+        }
+        if (!stack.isEmpty()) {
+            return true;
+        }
+        int singleStyle = -2;
+        int limit = Math.min(lines.size(), Math.max(titleLinesCount + 2, 3));
+        for (int i = 0; i < limit; i++) {
+            int lineStyle = findSingleStyle(lines.get(i));
+            if (lineStyle == -1) {
+                return true;
+            }
+            if (singleStyle == -2) {
+                singleStyle = lineStyle;
+            } else if (singleStyle != lineStyle) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static int adjustColor(float[] hsv, boolean hue, boolean sat, boolean val, boolean magnified) {
@@ -372,7 +488,7 @@ public final class TooltipRenderer {
 
         int tooltipY = mouseY - 12;
         int tooltipHeight = 8;
-        final boolean titleGap = textLines.size() > titleLinesCount;
+        final boolean titleGap = shouldShowTitleGap(stack, textLines, titleLinesCount);
         if (textLines.size() > 1) {
             tooltipHeight += (textLines.size() - 1) * LINE_HEIGHT;
             if (titleGap) {
@@ -403,9 +519,19 @@ public final class TooltipRenderer {
         final float drawX = tooltipX + partialX;
         final float drawY = tooltipY + partialY;
 
-        // ---- marquee for very long tooltips ----
+        // ---- arrow-key smooth scroll & marquee for very long tooltips ----
         float maxScroll = 6 + tooltipHeight + 6 - screenHeight;
         if (maxScroll > 0) {
+            mScroller.setMaxScroll(maxScroll);
+            if (mPendingArrowMove != 0) {
+                if (mMarqueeDir != 0) {
+                    mScroller.scrollTo(mScroll);
+                    mScroller.abortAnimation();
+                }
+                mScroller.scrollBy(mPendingArrowMove * sArrowScrollFactor);
+                mPendingArrowMove = 0;
+            }
+            mScroller.update(ScrollController.getElapsedTime());
             mScroll = Math.max(0, Math.min(mScroll, maxScroll));
             if (mMarqueeDir != 0 && mCurrTimeMillis - mMarqueeEndMillis >= MARQUEE_DELAY_MILLIS) {
                 float t = Math.max(0.0f, Math.min(0.5f * tooltipTextWidth / screenWidth, 0.5f));
@@ -426,13 +552,14 @@ public final class TooltipRenderer {
             }
         } else {
             mScroll = 0;
+            mPendingArrowMove = 0;
         }
 
         if (sBorderColorCycle > 0) {
             updateBorderColor();
         }
 
-        final boolean itemTitle = titleGap && !stack.isEmpty();
+        final boolean itemTitle = titleGap;
 
         GlStateManager.disableRescaleNormal();
         RenderHelper.disableStandardItemLighting();

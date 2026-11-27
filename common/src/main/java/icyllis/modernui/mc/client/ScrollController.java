@@ -128,6 +128,14 @@ public class ScrollController {
         startValue = targetValue = currValue = value;
     }
 
+    /**
+     * Aborts the animation and jumps to the target value, notifying the listener.
+     */
+    public void abortAnimation() {
+        startValue = currValue = targetValue;
+        listener.onScrollAmountUpdated(this, currValue);
+    }
+
     public boolean isScrolling() {
         return currValue != targetValue;
     }

@@ -31,6 +31,7 @@ import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.cleanroom.ModernUIFrameworkConfig;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
+import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import icyllis.modernui.resources.TypedValue;
@@ -154,6 +155,12 @@ public class AdvancedOptionsFragment extends Fragment {
             {
                 var button = createDebugButton(context, "Dump UI manager (Ctrl+Shift+P)");
                 button.setOnClickListener(__ -> Core.postOnMainThread(() -> UIManager.getInstance().dump()));
+                category.addView(button);
+            }
+
+            {
+                var button = createDebugButton(context, "Toggle radial blur (Ctrl+Shift+M)");
+                button.setOnClickListener(__ -> Core.postOnMainThread(() -> BlurHandler.INSTANCE.toggleRadialBlur()));
                 category.addView(button);
             }
 

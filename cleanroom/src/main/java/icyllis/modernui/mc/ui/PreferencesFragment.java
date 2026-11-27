@@ -602,6 +602,18 @@ public class PreferencesFragment extends Fragment {
                     .setDefaultValue(DEF_GENERAL.ding)
                     .setOnChanged(mOnConfigChanged).create(list);
 
+            new StringOption(context, "modernui.center.extension.dingSound",
+                    () -> g.dingSound, v -> g.dingSound = v)
+                    .setHint("entity.experience_orb.pickup")
+                    .setDefaultValue(DEF_GENERAL.dingSound)
+                    .setOnChanged(mOnConfigChanged).create(list);
+
+            new FloatOption(context, "modernui.center.extension.dingVolume",
+                    () -> g.dingVolume, v -> g.dingVolume = v)
+                    .setRange(0.0, 1.0, 100)
+                    .setDefaultValue(DEF_GENERAL.dingVolume)
+                    .setOnChanged(mOnConfigChanged).create(list, 4);
+
             new BooleanOption(context, "key.modernui.zoom",
                     () -> g.zoom, v -> g.zoom = v)
                     .setDefaultValue(DEF_GENERAL.zoom)
@@ -669,6 +681,12 @@ public class PreferencesFragment extends Fragment {
                 () -> t.exactPositioning, v -> t.exactPositioning = v)
                 .setDefaultValue(DEF_TOOLTIP.exactPositioning)
                 .setOnChanged(mOnConfigChanged).create(category);
+
+        new IntegerOption(context, "modernui.center.tooltip.arrowScrollFactor",
+                () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v)
+                .setRange(0, 180, 5)
+                .setDefaultValue(DEF_TOOLTIP.arrowScrollFactor)
+                .setOnChanged(mOnConfigChanged).create(category, 3);
 
         category.addView(createColorOpacityOption(context, "modernui.center.tooltip.backgroundOpacity",
                 () -> t.colorFill, v -> t.colorFill = v, DEF_TOOLTIP.colorFill, mOnConfigChanged));
@@ -1464,6 +1482,102 @@ public class PreferencesFragment extends Fragment {
                 return Double.toString(value);
             }
             return Double.toString(Math.round(value * denominator) / denominator);
+        }
+    }
+
+    public static class StringOption implements
+            View.OnFocusChangeListener,
+            View.OnCreateContextMenuListener,
+            MenuItem.OnMenuItemClickListener {
+
+        protected final LinearLayout layout;
+        protected final EditText input;
+        protected final Supplier<String> getter;
+        protected final Consumer<String> setter;
+        @Nullable
+        protected Runnable onChanged;
+        @Nullable
+        protected String defaultValue;
+        @Nullable
+        protected String hint;
+
+        public StringOption(Context context, String name,
+                            Supplier<String> getter, Consumer<String> setter) {
+            layout = createInputBox(context, name);
+            input = layout.requireViewById(R.id.input);
+            this.getter = getter;
+            this.setter = setter;
+        }
+
+        public StringOption setHint(@Nullable String hint) {
+            this.hint = hint;
+            return this;
+        }
+
+        public StringOption setDefaultValue(@Nullable String defaultValue) {
+            this.defaultValue = defaultValue;
+            return this;
+        }
+
+        public StringOption setOnChanged(Runnable onChanged) {
+            this.onChanged = onChanged;
+            return this;
+        }
+
+        @NonNull
+        public LinearLayout create(@Nullable ViewGroup parent) {
+            String cur = getter.get();
+            input.setText(cur != null ? cur : "");
+            if (hint != null) {
+                input.setHint(hint);
+            }
+            input.setSingleLine(true);
+            input.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            input.setMinWidth(input.dp(180));
+            input.setOnFocusChangeListener(this);
+            if (defaultValue != null) {
+                layout.setOnCreateContextMenuListener(this);
+            }
+            if (parent != null) {
+                parent.addView(layout);
+            }
+            return layout;
+        }
+
+        @Override
+        public void onFocusChange(View view, boolean hasFocus) {
+            if (!hasFocus) {
+                String newValue = input.getText().toString().trim();
+                String cur = getter.get();
+                if (!Objects.equals(newValue, cur != null ? cur : "")) {
+                    setter.accept(newValue);
+                    if (onChanged != null) {
+                        onChanged.run();
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
+            String cur = getter.get();
+            boolean canReset = !Objects.equals(cur != null ? cur : "", defaultValue);
+            addResetToDefaultMenuItem(menu)
+                    .setEnabled(canReset)
+                    .setOnMenuItemClickListener(this);
+        }
+
+        @Override
+        public boolean onMenuItemClick(@NonNull MenuItem item) {
+            if (item.getItemId() == ID_RESET_TO_DEFAULT && defaultValue != null) {
+                replaceText(input, defaultValue);
+                setter.accept(defaultValue);
+                if (onChanged != null) {
+                    onChanged.run();
+                }
+                return true;
+            }
+            return false;
         }
     }
 

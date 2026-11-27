@@ -252,3 +252,15 @@ modernui.center.text.bitmapOffset=Bitmap Glyph Offset
 modernui.center.text.bitmapOffset.tooltip=Horizontal offset in GUI pixels for resource-pack bitmap glyphs.
 modernui.center.text.outlineOffset=Outline Offset
 modernui.center.text.outlineOffset.tooltip=Fallback outline offset when SDF stroke shader is unavailable.
+modernui.config.tooltip.arrowScrollFactor=Arrow Scroll Factor
+modernui.config.tooltip.arrowScrollFactor.tooltip=Amount to scroll a tall tooltip when pressing Up/Down arrow keys. (0 = OFF)
+modernui.config.general.dingSound=Ding Sound
+modernui.config.general.dingSound.tooltip=Custom sound event ID to play when loaded (empty = entity.experience_orb.pickup).
+modernui.config.general.dingVolume=Ding Volume
+modernui.config.general.dingVolume.tooltip=Volume of the ding sound effect when the game finishes loading.
+modernui.center.tooltip.arrowScrollFactor=Arrow Scroll Factor
+modernui.center.tooltip.arrowScrollFactor.tooltip=Amount to scroll a tall tooltip when pressing Up/Down arrow keys. (0 = OFF)
+modernui.center.extension.dingSound=Ding Sound
+modernui.center.extension.dingSound.tooltip=Custom sound event ID to play when loaded (empty = default XP orb pickup).
+modernui.center.extension.dingVolume=Ding Volume
+modernui.center.extension.dingVolume.tooltip=Volume of the ding sound effect when the game finishes loading.

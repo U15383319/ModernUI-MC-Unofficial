@@ -72,6 +72,12 @@ public final class WindowModeHandler {
         void beforeVanillaFullscreen(@Nonnull Minecraft mc);
 
         boolean isUndecorated();
+
+        /**
+         * Requests user attention (e.g. taskbar flash) when the window is not focused.
+         */
+        default void requestAttention() {
+        }
     }
 
     // config value
@@ -133,6 +139,17 @@ public final class WindowModeHandler {
 
     public static boolean isUndecorated() {
         return sBackend.isUndecorated();
+    }
+
+    /**
+     * Requests OS window attention when the game finishes loading in the background.
+     */
+    public static void requestAttention() {
+        try {
+            sBackend.requestAttention();
+        } catch (Throwable t) {
+            ModernUI.LOGGER.debug(ModernUI.MARKER, "Failed to request window attention", t);
+        }
     }
 
     public static void apply(@Nonnull WindowMode mode) {

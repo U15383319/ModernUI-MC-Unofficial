@@ -195,7 +195,7 @@ public class SimpleScreen extends GuiScreen implements MuiScreen {
         }
     }
 
-    static int getModifiers() {
+    public static int getModifiers() {
         int mods = 0;
         if (isShiftKeyDown()) {
             mods |= KeyEvent.META_SHIFT_ON;

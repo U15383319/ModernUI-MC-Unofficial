@@ -52,6 +52,8 @@ public enum BlurHandler {
     // minecraft namespace, ShaderGroup only accepts programs in the minecraft namespace
     private static final ResourceLocation BLUR_POST_EFFECT =
             new ResourceLocation("shaders/post/modernui_blur.json");
+    private static final ResourceLocation RADIAL_BLUR_POST_EFFECT =
+            new ResourceLocation("shaders/post/modernui_radial_blur.json");
 
     /**
      * Config values
@@ -94,6 +96,12 @@ public enum BlurHandler {
      */
     @Nullable
     private ShaderGroup mBlurGroup;
+
+    /**
+     * Developer radial blur post effect toggled via Ctrl+Shift+M
+     */
+    @Nullable
+    private ShaderGroup mRadialBlurGroup;
 
     private float mBlurRadius;
 
@@ -184,6 +192,34 @@ public enum BlurHandler {
         }
         mBlurGroup = null;
         mBlurring = false;
+    }
+
+    /**
+     * Toggles the radial blur post-processing effect (developer shortcut Ctrl+Shift+M).
+     *
+     * @return true if radial blur is now active
+     */
+    public boolean toggleRadialBlur() {
+        if (!OpenGlHelper.shadersSupported) {
+            return false;
+        }
+        EntityRenderer gr = Minecraft.getMinecraft().entityRenderer;
+        if (mRadialBlurGroup != null && gr.getShaderGroup() == mRadialBlurGroup) {
+            gr.stopUseShader();
+            mRadialBlurGroup = null;
+            return false;
+        }
+        if (mBlurring) {
+            stopBlur();
+        }
+        gr.loadShader(RADIAL_BLUR_POST_EFFECT);
+        mRadialBlurGroup = gr.getShaderGroup();
+        return mRadialBlurGroup != null;
+    }
+
+    public boolean isRadialBlurActive() {
+        return mRadialBlurGroup != null &&
+                Minecraft.getMinecraft().entityRenderer.getShaderGroup() == mRadialBlurGroup;
     }
 
     public void loadBlacklist(@Nullable String[] names) {

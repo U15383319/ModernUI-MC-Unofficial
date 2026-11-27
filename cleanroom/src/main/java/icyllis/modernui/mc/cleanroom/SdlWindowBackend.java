@@ -61,6 +61,14 @@ final class SdlWindowBackend implements WindowModeHandler.Backend {
     }
 
     @Override
+    public void requestAttention() {
+        long window = window();
+        if (window != 0 && !hasFlag(window, SDLVideo.SDL_WINDOW_INPUT_FOCUS)) {
+            SDLVideo.SDL_FlashWindow(window, SDLVideo.SDL_FLASH_UNTIL_FOCUSED);
+        }
+    }
+
+    @Override
     public void apply(@Nonnull Minecraft mc, @Nonnull WindowMode mode) {
         final long window = window();
         if (window == 0) {
