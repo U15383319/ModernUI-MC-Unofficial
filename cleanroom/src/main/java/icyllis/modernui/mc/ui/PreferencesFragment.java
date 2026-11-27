@@ -103,6 +103,7 @@ public class PreferencesFragment extends Fragment {
     private static final ModernUIConfig.General DEF_GENERAL = new ModernUIConfig.General();
     private static final ModernUIConfig.Text DEF_TEXT = new ModernUIConfig.Text();
     private static final ModernUIFrameworkConfig.ViewConfig DEF_VIEW = ModernUIFrameworkConfig.DEFAULT_VIEW;
+    private static final ModernUIFrameworkConfig.TextEngineConfig DEF_TEXT_EX = ModernUIFrameworkConfig.DEFAULT_TEXT;
 
     public static final int ID_RESET_TO_DEFAULT = 0x7f000002;
 
@@ -709,6 +710,7 @@ public class PreferencesFragment extends Fragment {
         var content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         var x = ModernUIConfig.TEXT;
+        var ex = ModernUIFrameworkConfig.TEXT;
         final View[] categories = new View[2];
         boolean curTextEnabled = x.enable;
 
@@ -729,36 +731,125 @@ public class PreferencesFragment extends Fragment {
 
         {
             var layoutCat = createCategoryList(content, "modernui.center.category.textLayout");
+
+            var behaviors = ModernUIFrameworkConfig.DefaultFontBehavior.values();
+            new DropDownOption<>(context, "modernui.center.text.defaultFontBehavior",
+                    behaviors,
+                    Enum::ordinal,
+                    () -> ex.defaultFontBehavior != null ? ex.defaultFontBehavior : DEF_TEXT_EX.defaultFontBehavior,
+                    v -> ex.defaultFontBehavior = v)
+                    .setDefaultValue(DEF_TEXT_EX.defaultFontBehavior)
+                    .setOnChanged(mOnConfigChanged).create(layoutCat);
+
+            var directions = ModernUIFrameworkConfig.TextDirectionOption.values();
+            new DropDownOption<>(context, "modernui.center.text.textDirection",
+                    directions,
+                    Enum::ordinal,
+                    () -> ex.textDirection != null ? ex.textDirection : DEF_TEXT_EX.textDirection,
+                    v -> ex.textDirection = v)
+                    .setDefaultValue(DEF_TEXT_EX.textDirection)
+                    .setOnChanged(mOnConfigChanged).create(layoutCat);
+
+            var lbStyles = ModernUIFrameworkConfig.LineBreakStyleOption.values();
+            new DropDownOption<>(context, "modernui.center.text.lineBreakStyle",
+                    lbStyles,
+                    Enum::ordinal,
+                    () -> ex.lineBreakStyle != null ? ex.lineBreakStyle : DEF_TEXT_EX.lineBreakStyle,
+                    v -> ex.lineBreakStyle = v)
+                    .setDefaultValue(DEF_TEXT_EX.lineBreakStyle)
+                    .setOnChanged(mOnConfigChanged).create(layoutCat);
+
+            var lwStyles = ModernUIFrameworkConfig.LineBreakWordStyleOption.values();
+            new DropDownOption<>(context, "modernui.center.text.lineBreakWordStyle",
+                    lwStyles,
+                    Enum::ordinal,
+                    () -> ex.lineBreakWordStyle != null ? ex.lineBreakWordStyle : DEF_TEXT_EX.lineBreakWordStyle,
+                    v -> ex.lineBreakWordStyle = v)
+                    .setDefaultValue(DEF_TEXT_EX.lineBreakWordStyle)
+                    .setOnChanged(mOnConfigChanged).create(layoutCat);
+
             new FloatOption(context, "modernui.center.text.baseFontSize",
                     () -> x.baseFontSize, v -> x.baseFontSize = v)
                     .setRange(6.5, 9.5, 10).setDefaultValue(DEF_TEXT.baseFontSize)
                     .setOnChanged(mOnConfigChanged).create(layoutCat, 4);
+
             new IntegerOption(context, "modernui.center.text.cacheLifespan",
                     () -> x.cacheLifespan, v -> x.cacheLifespan = v)
                     .setRange(2, 15, 1).setDefaultValue(DEF_TEXT.cacheLifespan)
                     .setOnChanged(mOnConfigChanged).create(layoutCat, 2);
+
             categories[0] = layoutCat;
             content.addView(layoutCat);
         }
 
         {
             var renderCat = createCategoryList(content, "modernui.center.category.textRendering");
+
             new BooleanOption(context, "modernui.center.font.antiAliasing",
                     () -> x.antiAliasing, v -> x.antiAliasing = v)
                     .setDefaultValue(DEF_TEXT.antiAliasing)
                     .setOnChanged(mOnConfigChanged).create(renderCat);
+
             new BooleanOption(context, "modernui.config.text.autoHinting",
                     () -> x.autoHinting, v -> x.autoHinting = v)
                     .setDefaultValue(DEF_TEXT.autoHinting)
                     .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new BooleanOption(context, "modernui.center.text.linearSampling",
+                    () -> ex.linearSamplingA8Atlas, v -> ex.linearSamplingA8Atlas = v)
+                    .setDefaultValue(DEF_TEXT_EX.linearSamplingA8Atlas)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new BooleanOption(context, "modernui.center.text.fixedResolution",
+                    () -> ex.fixedResolution, v -> ex.fixedResolution = v)
+                    .setDefaultValue(DEF_TEXT_EX.fixedResolution)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new BooleanOption(context, "modernui.center.text.computeDeviceFontSize",
+                    () -> ex.computeDeviceFontSize, v -> ex.computeDeviceFontSize = v)
+                    .setDefaultValue(DEF_TEXT_EX.computeDeviceFontSize)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new BooleanOption(context, "modernui.center.text.allowSdfTextIn2D",
+                    () -> ex.allowSdfTextIn2D, v -> ex.allowSdfTextIn2D = v)
+                    .setDefaultValue(DEF_TEXT_EX.allowSdfTextIn2D)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new BooleanOption(context, "modernui.center.text.useTextShadersInWorld",
+                    () -> ex.useTextShadersInWorld, v -> ex.useTextShadersInWorld = v)
+                    .setDefaultValue(DEF_TEXT_EX.useTextShadersInWorld)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
+            new IntegerOption(context, "modernui.center.text.minPixelDensityForSdf",
+                    () -> ex.minPixelDensityForSdf, v -> ex.minPixelDensityForSdf = v)
+                    .setRange(2, 8, 1).setDefaultValue(DEF_TEXT_EX.minPixelDensityForSdf)
+                    .setOnChanged(mOnConfigChanged).create(renderCat, 2);
+
+            new BooleanOption(context, "modernui.center.text.allowShadow",
+                    () -> ex.allowShadow, v -> ex.allowShadow = v)
+                    .setDefaultValue(DEF_TEXT_EX.allowShadow)
+                    .setOnChanged(mOnConfigChanged).create(renderCat);
+
             new FloatOption(context, "modernui.center.text.shadowOffset",
                     () -> x.shadowOffset, v -> x.shadowOffset = v)
                     .setRange(0.2, 2.0, 10).setDefaultValue(DEF_TEXT.shadowOffset)
                     .setOnChanged(mOnConfigChanged).create(renderCat, 4);
+
             new FloatOption(context, "modernui.center.text.baselineShift",
                     () -> x.baselineShift, v -> x.baselineShift = v)
                     .setRange(4.0, 10.0, 10).setDefaultValue(DEF_TEXT.baselineShift)
                     .setOnChanged(mOnConfigChanged).create(renderCat, 4);
+
+            new FloatOption(context, "modernui.center.text.bitmapOffset",
+                    () -> ex.bitmapOffset, v -> ex.bitmapOffset = v)
+                    .setRange(-2.0, 2.0, 20).setDefaultValue(DEF_TEXT_EX.bitmapOffset)
+                    .setOnChanged(mOnConfigChanged).create(renderCat, 5);
+
+            new FloatOption(context, "modernui.center.text.outlineOffset",
+                    () -> ex.outlineOffset, v -> ex.outlineOffset = v)
+                    .setRange(0.2, 2.0, 10).setDefaultValue(DEF_TEXT_EX.outlineOffset)
+                    .setOnChanged(mOnConfigChanged).create(renderCat, 4);
+
             categories[1] = renderCat;
             content.addView(renderCat);
         }

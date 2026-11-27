@@ -22,11 +22,15 @@ import icyllis.modernui.R;
 import icyllis.modernui.core.Core;
 import icyllis.modernui.core.Handler;
 import icyllis.modernui.graphics.Paint;
+import icyllis.modernui.graphics.text.LineBreakConfig;
 import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.UIManager;
+import icyllis.modernui.mc.text.ModernFontAtlas;
+import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.resources.ResourceId;
 import icyllis.modernui.resources.Resources;
 import icyllis.modernui.util.DisplayMetrics;
+import icyllis.modernui.view.View;
 import icyllis.modernui.view.ViewConfiguration;
 import net.minecraftforge.common.config.Config;
 
@@ -51,8 +55,14 @@ public final class ModernUIFrameworkConfig {
     @Config.Comment("Developer Options")
     public static final DeveloperConfig DEVELOPER = new DeveloperConfig();
 
+    @Config.Name("text_engine")
+    @Config.LangKey("modernui.center.category.text")
+    @Config.Comment("Cleanroom Modern Text Engine (SDF, BitmapFont, ICU4J Bidi & LineBreak)")
+    public static final TextEngineConfig TEXT = new TextEngineConfig();
+
     public static final ViewConfig DEFAULT_VIEW = new ViewConfig();
     public static final DeveloperConfig DEFAULT_DEVELOPER = new DeveloperConfig();
+    public static final TextEngineConfig DEFAULT_TEXT = new TextEngineConfig();
 
     private static volatile String[] sLastTheme;
 
@@ -156,8 +166,119 @@ public final class ModernUIFrameworkConfig {
     public static final class DeveloperConfig {
 
         @Config.LangKey("modernui.center.system.developerMode")
-        @Config.Comment("Enable developer mode (debug shortcuts Ctrl+Shift+Y/P/N/F/O and extra options).")
+        @Config.Comment("Enable developer mode (debug shortcuts Ctrl+Shift+Y/P/N/F/O/T/G and extra options).")
         public boolean developerMode = false;
+    }
+
+    public enum DefaultFontBehavior {
+        IGNORE_ALL(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_IGNORE_ALL),
+        KEEP_ASCII(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ASCII),
+        KEEP_OTHER(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_OTHER),
+        KEEP_ALL(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ALL);
+
+        public final int value;
+
+        DefaultFontBehavior(int value) {
+            this.value = value;
+        }
+    }
+
+    public enum TextDirectionOption {
+        FIRST_STRONG(View.TEXT_DIRECTION_FIRST_STRONG),
+        ANY_RTL(View.TEXT_DIRECTION_ANY_RTL),
+        LTR(View.TEXT_DIRECTION_LTR),
+        RTL(View.TEXT_DIRECTION_RTL),
+        LOCALE(View.TEXT_DIRECTION_LOCALE),
+        FIRST_STRONG_LTR(View.TEXT_DIRECTION_FIRST_STRONG_LTR),
+        FIRST_STRONG_RTL(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
+
+        public final int value;
+
+        TextDirectionOption(int value) {
+            this.value = value;
+        }
+    }
+
+    public enum LineBreakStyleOption {
+        AUTO(LineBreakConfig.LINE_BREAK_STYLE_NONE),
+        LOOSE(LineBreakConfig.LINE_BREAK_STYLE_LOOSE),
+        NORMAL(LineBreakConfig.LINE_BREAK_STYLE_NORMAL),
+        STRICT(LineBreakConfig.LINE_BREAK_STYLE_STRICT);
+
+        public final int value;
+
+        LineBreakStyleOption(int value) {
+            this.value = value;
+        }
+    }
+
+    public enum LineBreakWordStyleOption {
+        AUTO(LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE),
+        PHRASE(LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE);
+
+        public final int value;
+
+        LineBreakWordStyleOption(int value) {
+            this.value = value;
+        }
+    }
+
+    public static final class TextEngineConfig {
+
+        @Config.LangKey("modernui.center.text.allowShadow")
+        @Config.Comment("Allow text renderer to drop shadow; disable to improve performance.")
+        public boolean allowShadow = true;
+
+        @Config.LangKey("modernui.center.text.computeDeviceFontSize")
+        @Config.Comment("Compute exact device font size for uniformly scaled 2D GUI text.")
+        public boolean computeDeviceFontSize = true;
+
+        @Config.LangKey("modernui.center.text.allowSdfTextIn2D")
+        @Config.Comment("Allow using SDF text shaders for scaled or rotated 2D text.")
+        public boolean allowSdfTextIn2D = true;
+
+        @Config.LangKey("modernui.center.text.useTextShadersInWorld")
+        @Config.Comment("Use SDF text shaders in 3D world rendering (signs, nameplates, floating text).")
+        public boolean useTextShadersInWorld = true;
+
+        @Config.LangKey("modernui.center.text.minPixelDensityForSdf")
+        @Config.Comment("Minimum pixel density (GUI scale) used when rasterizing glyphs for SDF shaders.")
+        @Config.RangeInt(min = 2, max = 8)
+        public int minPixelDensityForSdf = 4;
+
+        @Config.LangKey("modernui.center.text.fixedResolution")
+        @Config.Comment("Fix text engine resolution level to 2x regardless of GUI scale.")
+        public boolean fixedResolution = false;
+
+        @Config.LangKey("modernui.center.text.linearSampling")
+        @Config.Comment("Enable bilinear filtering on the A8 direct-mask glyph atlas.")
+        public boolean linearSamplingA8Atlas = false;
+
+        @Config.LangKey("modernui.center.text.defaultFontBehavior")
+        @Config.Comment("Controls whether Minecraft resource-pack bitmap fonts (ascii.png / unicode_page_*.png) are kept.")
+        public DefaultFontBehavior defaultFontBehavior = DefaultFontBehavior.IGNORE_ALL;
+
+        @Config.LangKey("modernui.center.text.textDirection")
+        @Config.Comment("Base bidirectional text direction heuristic.")
+        public TextDirectionOption textDirection = TextDirectionOption.FIRST_STRONG;
+
+        @Config.LangKey("modernui.center.text.lineBreakStyle")
+        @Config.Comment("Unicode line break strictness (CSS line-break).")
+        public LineBreakStyleOption lineBreakStyle = LineBreakStyleOption.AUTO;
+
+        @Config.LangKey("modernui.center.text.lineBreakWordStyle")
+        @Config.Comment("Unicode line break word style (phrase breaking for Japanese/Korean).")
+        public LineBreakWordStyleOption lineBreakWordStyle = LineBreakWordStyleOption.AUTO;
+
+        @Config.LangKey("modernui.center.text.bitmapOffset")
+        @Config.Comment("Horizontal offset in GUI pixels for resource-pack bitmap glyphs.")
+        @Config.RangeDouble(min = -2.0, max = 2.0)
+        public double bitmapOffset = 0.5;
+
+        @Config.LangKey("modernui.center.text.outlineOffset")
+        @Config.Comment("Fallback outline offset in GUI pixels when SDF stroke shader is unavailable.")
+        @Config.RangeDouble(min = 0.2, max = 2.0)
+        public double outlineOffset = 0.5;
     }
 
     public static boolean isDeveloperMode() {
@@ -165,6 +286,7 @@ public final class ModernUIFrameworkConfig {
     }
 
     public static void apply() {
+        applyTextConfig();
         final ViewConfig v = VIEW;
         Handler handler = Core.getUiHandlerAsync();
         if (handler == null) {
@@ -256,6 +378,38 @@ public final class ModernUIFrameworkConfig {
                 Paint.sDefaultFlags &= ~Paint.LINEAR_TEXT_FLAG;
             }
         });
+    }
+
+    public static void applyTextConfig() {
+        final TextEngineConfig t = TEXT;
+        int newBehavior = t.defaultFontBehavior != null ? t.defaultFontBehavior.value
+                : ModernTextEngine.DEFAULT_FONT_BEHAVIOR_IGNORE_ALL;
+        int newDir = t.textDirection != null ? t.textDirection.value : View.TEXT_DIRECTION_FIRST_STRONG;
+        int newLb = t.lineBreakStyle != null ? t.lineBreakStyle.value : LineBreakConfig.LINE_BREAK_STYLE_NONE;
+        int newLw = t.lineBreakWordStyle != null ? t.lineBreakWordStyle.value : LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE;
+        boolean layoutChanged = ModernTextEngine.sDefaultFontBehavior != newBehavior
+                || ModernTextEngine.sTextDirection != newDir
+                || ModernTextEngine.sFixedResolution != t.fixedResolution
+                || ModernTextEngine.sLineBreakStyle != newLb
+                || ModernTextEngine.sLineBreakWordStyle != newLw;
+
+        ModernTextEngine.sAllowShadow = t.allowShadow;
+        ModernTextEngine.sComputeDeviceFontSize = t.computeDeviceFontSize;
+        ModernTextEngine.sAllowSdfTextIn2D = t.allowSdfTextIn2D;
+        ModernTextEngine.sUseTextShadersInWorld = t.useTextShadersInWorld;
+        ModernTextEngine.sMinPixelDensityForSdf = Math.max(2, Math.min(8, t.minPixelDensityForSdf));
+        ModernTextEngine.sFixedResolution = t.fixedResolution;
+        ModernTextEngine.sDefaultFontBehavior = newBehavior;
+        ModernTextEngine.sTextDirection = newDir;
+        ModernTextEngine.sLineBreakStyle = newLb;
+        ModernTextEngine.sLineBreakWordStyle = newLw;
+        ModernTextEngine.sBitmapOffset = (float) t.bitmapOffset;
+        ModernTextEngine.sOutlineOffset = (float) t.outlineOffset;
+        ModernFontAtlas.sLinearSamplingA8Atlas = t.linearSamplingA8Atlas;
+
+        if (layoutChanged) {
+            ModernTextEngine.getInstance().clearCacheOnly();
+        }
     }
 
     public static void applyThemeOnUiThread(@Nonnull String[] newTheme, boolean force) {

@@ -28,6 +28,8 @@ import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkSelfTest;
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.WindowModeHandler;
+import icyllis.modernui.mc.text.ModernTextEngine;
+import icyllis.modernui.mc.text.TextLayoutEngine;
 import icyllis.modernui.mc.ui.CenterFragment2;
 import icyllis.modernui.util.DataSet;
 import net.minecraft.client.Minecraft;
@@ -60,6 +62,10 @@ public final class ModernUICleanroom {
     public void preInit(FMLPreInitializationEvent event) {
         MinecraftForge.EVENT_BUS.register(this);
         WindowModeHandler.setBackend(new SdlWindowBackend());
+        ModernTextEngine textEngine = ModernTextEngine.getInstance();
+        TextLayoutEngine.sBackend = textEngine;
+        MuiModApi.addOnDebugDumpListener(textEngine);
+        ModernUIFrameworkConfig.applyTextConfig();
         ModernUI.onPreInit();
     }
 
@@ -87,6 +93,7 @@ public final class ModernUICleanroom {
 
             if (Minecraft.getMinecraft().getResourceManager() instanceof IReloadableResourceManager rm) {
                 rm.registerReloadListener(ResourcesStore.getInstance());
+                rm.registerReloadListener(manager -> ModernTextEngine.getInstance().onResourceReload());
             }
             Runtime.getRuntime().addShutdownHook(new Thread(UIManager::destroy, "ModernUI-Shutdown"));
         }
@@ -114,6 +121,8 @@ public final class ModernUICleanroom {
     public void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             StillAlive.tick();
+        } else {
+            ModernTextEngine.getInstance().onRenderTickEnd();
         }
         UIManager manager = UIManager.getInstanceOrNull();
         if (manager != null) {

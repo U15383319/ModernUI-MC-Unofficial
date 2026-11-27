@@ -60,6 +60,7 @@ import icyllis.modernui.lifecycle.ViewModelStoreOwner;
 import icyllis.modernui.mc.cleanroom.ModernUIFrameworkConfig;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
 import icyllis.modernui.mc.client.TooltipRenderer;
+import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.resources.TypedValue;
 import icyllis.modernui.text.Editable;
 import icyllis.modernui.text.Selection;
@@ -636,6 +637,8 @@ public final class UIManager implements LifecycleOwner {
             case GLFW_KEY_P -> dump();
             case GLFW_KEY_O -> mNoRender = !mNoRender;
             case GLFW_KEY_F -> System.gc();
+            case GLFW_KEY_T -> ModernTextEngine.getInstance().dumpLayoutCache();
+            case GLFW_KEY_G -> ModernTextEngine.getInstance().getGlyphManager().dumpAtlasesToDisk();
         }
     }
 

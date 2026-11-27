@@ -31,6 +31,7 @@ import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.cleanroom.ModernUIFrameworkConfig;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
+import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import icyllis.modernui.resources.TypedValue;
 import icyllis.modernui.text.InputFilter;
@@ -162,6 +163,20 @@ public class AdvancedOptionsFragment extends Fragment {
                     TextLayoutEngine.INSTANCE.markDirty();
                     ModernUI.LOGGER.info(UIManager.MARKER, "Marked text layout engine dirty for reload");
                 }));
+                category.addView(button);
+            }
+
+            {
+                var button = createDebugButton(context, "Dump text layout cache (Ctrl+Shift+T)");
+                button.setOnClickListener(__ -> Core.postOnMainThread(() ->
+                        ModernTextEngine.getInstance().dumpLayoutCache()));
+                category.addView(button);
+            }
+
+            {
+                var button = createDebugButton(context, "Dump font atlases to PNG (Ctrl+Shift+G)");
+                button.setOnClickListener(__ -> Core.postOnMainThread(() ->
+                        ModernTextEngine.getInstance().getGlyphManager().dumpAtlasesToDisk()));
                 category.addView(button);
             }
 

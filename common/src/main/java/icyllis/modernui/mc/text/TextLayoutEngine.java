@@ -55,6 +55,12 @@ public final class TextLayoutEngine {
 
     public static final TextLayoutEngine INSTANCE = new TextLayoutEngine();
 
+    /**
+     * Optional Cleanroom backend replacing the built-in Java 8 AWT engine when non-null.
+     */
+    @Nullable
+    public static volatile TextEngineBackend sBackend;
+
     public static final float DEFAULT_BASE_FONT_SIZE = 8;
     public static final float STANDARD_BASELINE_OFFSET = 7;
 
@@ -157,6 +163,11 @@ public final class TextLayoutEngine {
      * Called when config changed, fonts will be reloaded on next frame.
      */
     public synchronized void markDirty() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            backend.markDirty();
+            return;
+        }
         mFontsDirty = true;
         mCacheDirty = true;
     }
@@ -165,6 +176,11 @@ public final class TextLayoutEngine {
      * Called at the start of each frame on the render thread.
      */
     public synchronized void onRenderTick() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            backend.onRenderTick();
+            return;
+        }
         int level = computeResLevel();
         if (mFontsDirty || mCacheDirty || level != mResLevel) {
             reload(level, true);
@@ -529,6 +545,10 @@ public final class TextLayoutEngine {
     public synchronized float drawText(@Nonnull String text, float x, float y,
                                        float r, float g, float b, float a,
                                        boolean shadow, int[] colorCode) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.drawText(text, x, y, r, g, b, a, shadow, colorCode);
+        }
         ensureInitialized();
         return drawText(mDefaultStrike, text, x, y, r, g, b, a, shadow, colorCode);
     }
@@ -543,6 +563,10 @@ public final class TextLayoutEngine {
      */
     public synchronized float drawScaledText(@Nonnull String text, float x, float y, int color,
                                              boolean shadow, float scale) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.drawScaledText(text, x, y, color, shadow, scale);
+        }
         ensureInitialized();
         if ((color & 0xFC000000) == 0) {
             color |= 0xFF000000;
@@ -573,6 +597,10 @@ public final class TextLayoutEngine {
      * @return the advance of the string drawn by {@link #drawScaledText}
      */
     public synchronized float getScaledAdvance(@Nonnull String text, float scale) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getScaledAdvance(text, scale);
+        }
         ensureInitialized();
         final Strike strike = getStrike(mResLevel * scale);
         return lookup(strike, text).mAdvance * (strike.res / mResLevel);
@@ -732,6 +760,10 @@ public final class TextLayoutEngine {
      * Returns the shadow offset snapped to device pixels.
      */
     public float getShadowOffset() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getShadowOffset();
+        }
         int res = Math.max(mResLevel, 1);
         return Math.max(Math.round(sShadowOffset * res), 1) / (float) res;
     }
@@ -743,6 +775,10 @@ public final class TextLayoutEngine {
     }
 
     public int getStringWidth(@Nullable String text) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getStringWidth(text);
+        }
         if (text == null || text.isEmpty()) {
             return 0;
         }
@@ -750,6 +786,10 @@ public final class TextLayoutEngine {
     }
 
     public int getCharWidth(char c) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getCharWidth(c);
+        }
         if (c == '§') {
             return -1;
         }
@@ -761,6 +801,10 @@ public final class TextLayoutEngine {
      */
     @Nonnull
     public String trimStringToWidth(@Nonnull String text, int width, boolean reverse) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.trimStringToWidth(text, width, reverse);
+        }
         final int len = text.length();
         if (len == 0) {
             return text;
@@ -803,6 +847,10 @@ public final class TextLayoutEngine {
      * Determines how many characters will fit on a line, see {@code FontRenderer.sizeStringToWidth()}.
      */
     public int sizeStringToWidth(@Nonnull String str, int wrapWidth) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.sizeStringToWidth(str, wrapWidth);
+        }
         final int len = str.length();
         if (len == 0) {
             return 0;
@@ -855,6 +903,10 @@ public final class TextLayoutEngine {
      * @return the index where the next line starts, or -1 if there's no break opportunity
      */
     public synchronized int findLineBreak(@Nonnull String text, int limit) {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.findLineBreak(text, limit);
+        }
         final int len = text.length();
         if (limit <= 0) {
             return -1;
@@ -935,6 +987,10 @@ public final class TextLayoutEngine {
     // ---- debug info ----
 
     public synchronized int getCacheSize() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getCacheSize();
+        }
         int size = 0;
         for (Strike strike : mStrikes.values()) {
             size += strike.cache.size();
@@ -943,10 +999,18 @@ public final class TextLayoutEngine {
     }
 
     public synchronized int getAtlasCount() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getAtlasCount();
+        }
         return mGlyphManager.getAtlasCount();
     }
 
     public int getResLevel() {
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            return backend.getResLevel();
+        }
         return mResLevel;
     }
 

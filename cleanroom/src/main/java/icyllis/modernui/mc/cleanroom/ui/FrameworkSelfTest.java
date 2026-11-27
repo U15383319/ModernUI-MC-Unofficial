@@ -28,6 +28,7 @@ import icyllis.modernui.mc.MuiModApi;
 import icyllis.modernui.mc.SimpleScreen;
 import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.client.music.MusicPlayer;
+import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.mc.ui.CenterFragment2;
 import icyllis.modernui.util.DataSet;
 import icyllis.modernui.view.KeyEvent;
@@ -40,6 +41,8 @@ import icyllis.modernui.widget.TextView;
 import icyllis.modernui.widget.ViewPager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.SoundCategory;
@@ -239,6 +242,15 @@ public final class FrameworkSelfTest {
                 mc.displayGuiScreen(s.getPreviousScreen());
             }
         });
+        // Verify Cleanroom ModernTextEngine via Minecraft's FontRenderer (2D, scaled, SDF, outline, BitmapFont, wrap)
+        wait(() -> mTicks > 5, () -> mc.displayGuiScreen(new TextEngineTestScreen()));
+        wait(() -> mTicks > 15, () -> {
+            mPendingCapture = "mc_text_engine";
+            var sw = new java.io.StringWriter();
+            ModernTextEngine.getInstance().onDebugDump(new java.io.PrintWriter(sw));
+            log("text engine dump:\n" + sw);
+        });
+        wait(() -> mTicks > 5, () -> mc.displayGuiScreen(new GuiMainMenu()));
         wait(() -> mTicks > 10, () -> {
             log("finished");
             mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
@@ -271,6 +283,91 @@ public final class FrameworkSelfTest {
                 layout.addView(text);
             }
             return layout;
+        }
+    }
+
+    /**
+     * Exercises Minecraft's {@code fontRenderer} backed by {@link ModernTextEngine}:
+     * normal 1x, RTL Bidi, CJK, Color Emoji, scaled 2D, rotated/3D SDF fill, SDF outline,
+     * VanillaBitmapFont (KEEP_ASCII), and Unicode line wrapping.
+     */
+    private static final class TextEngineTestScreen extends GuiScreen {
+
+        @Override
+        public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+            drawRect(0, 0, width, height, 0xFF14161A);
+            var fr = mc.fontRenderer;
+            int x = 14;
+            int y = 10;
+
+            fr.drawStringWithShadow("§b§lModern Text Engine (Cleanroom 1.12.2) §r— 1x GUI", x, y, 0xFFFFFFFF);
+            y += 14;
+            fr.drawStringWithShadow(
+                    "CJK: 中文 日本語 한국어 | RTL: مرحبا بالعالم 123 | Emoji: 😀 👍🏽 ❤️ 🎉",
+                    x, y, 0xFFEAEAEA);
+            y += 14;
+            fr.drawStringWithShadow(
+                    "Styles: §a§lBold §b§oItalic §e§nUnderline §c§mStrikethrough §d§kObfuscated§r Normal",
+                    x, y, 0xFFFFFFFF);
+            y += 16;
+
+            // Uniform scaled 2D text (computeDeviceFontSize + auto SDF)
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x, y, 0);
+            GlStateManager.scale(0.65f, 0.65f, 1f);
+            fr.drawStringWithShadow("0.65x Micro GUI Text (HEI/Stack Count: 64x, 128.5k)", 0, 0, 0xFFCCCCCC);
+            GlStateManager.popMatrix();
+            y += 10;
+
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x, y, 0);
+            GlStateManager.scale(1.75f, 1.75f, 1f);
+            fr.drawStringWithShadow("1.75x Scaled Crisp Text 清晰缩放", 0, 0, 0xFFFFE082);
+            GlStateManager.popMatrix();
+            y += 20;
+
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x, y, 0);
+            GlStateManager.scale(2.75f, 2.75f, 1f);
+            boolean prevWorld = ModernTextEngine.sCurrentInWorldRendering;
+            ModernTextEngine.sCurrentInWorldRendering = true;
+            fr.drawStringWithShadow("2.75x 3D World SDF Fill 矢量清晰", 0, 0, 0xFF80DEEA);
+            ModernTextEngine.sCurrentInWorldRendering = prevWorld;
+            GlStateManager.popMatrix();
+            y += 30;
+
+            // SDF Outline Stroke + Fill
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(x, y, 0);
+            GlStateManager.scale(2.2f, 2.2f, 1f);
+            ModernTextEngine.getInstance().drawTextOutline(
+                    "SDF Stroke Outline 发光告示牌描边", 0, 0, 0xFFFFFFFF, 0xFF1565C0);
+            GlStateManager.popMatrix();
+            y += 26;
+
+            // Rotated 2D SDF text
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(width - 155, 215, 0);
+            GlStateManager.rotate(-11f, 0, 0, 1);
+            GlStateManager.scale(1.4f, 1.4f, 1f);
+            fr.drawStringWithShadow("Rotated SDF 旋转文本", 0, 0, 0xFFF48FB1);
+            GlStateManager.popMatrix();
+
+            // VanillaBitmapFont (KEEP_ASCII) mixed with TrueType CJK
+            int prevBehavior = ModernTextEngine.sDefaultFontBehavior;
+            ModernTextEngine.sDefaultFontBehavior = ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ASCII;
+            fr.drawStringWithShadow("Bitmap ASCII (ascii.png) + §aTrueType 中文混排 §oItalic §lBold", x, y, 0xFFFFFFFF);
+            ModernTextEngine.sDefaultFontBehavior = prevBehavior;
+            y += 16;
+
+            // Unicode line wrapping inside box
+            int boxW = 240;
+            drawRect(x - 4, y - 3, x + boxW + 4, y + 48, 0x44FFFFFF);
+            fr.drawSplitString(
+                    "Unicode Wrap 测试：Modern UI supports ICU4J line breaking across English words, 中文句子, 日本語テキスト, and emoji 😀🎉 without splitting clusters.",
+                    x, y, boxW, 0xFFECEFF1);
+
+            super.drawScreen(mouseX, mouseY, partialTicks);
         }
     }
 
