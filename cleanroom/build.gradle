@@ -122,6 +122,10 @@ tokenEnvoy {
 }
 
 jar {
+    from('../LICENSE') {
+        rename { 'LICENSE' }
+    }
+    from('../THIRD_PARTY_NOTICES.txt')
     from({ configurations.shade.collect { it.isDirectory() ? it : zipTree(it) } }) {
         exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA',
                 'META-INF/versions/**', 'module-info.class'

@@ -1,0 +1,21 @@
+Modern UI: Rewind - Third-Party Licenses and Notices
+====================================================
+
+Modern UI: Rewind is an unofficial Minecraft 1.12.2 port distributed under the
+GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later). See LICENSE
+for the full license text.
+
+1. Modern UI for Minecraft (ModernUI-MC)
+   Copyright (C) 2019-2026 BloCamLimb et al.
+   Source: https://github.com/BloCamLimb/ModernUI-MC
+   License: LGPL-3.0-or-later (https://www.gnu.org/licenses/lgpl-3.0.en.html)
+
+2. Modern UI Core & Arc3D (bundled in the Cleanroom edition)
+   Copyright (C) 2019-2026 BloCamLimb et al.
+   Source: https://github.com/BloCamLimb/ModernUI
+   License: LGPL-3.0-or-later (https://www.gnu.org/licenses/lgpl-3.0.en.html)
+
+3. Google Noto Color Emoji (assets/modernui/emoji/)
+   Copyright (C) Google LLC
+   Source: https://github.com/googlefonts/noto-emoji
+   License: Apache License 2.0 (see assets/modernui/emoji/license.txt)

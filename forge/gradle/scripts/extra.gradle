@@ -21,3 +21,11 @@ sourceSets {
 base {
     archivesName = 'modernui-forge-1.12.2'
 }
+
+// Bundle LGPL-3.0 license and third-party notices in the distribution jar
+tasks.named('jar').configure {
+    from('../LICENSE') {
+        rename { 'LICENSE' }
+    }
+    from('../THIRD_PARTY_NOTICES.txt')
+}

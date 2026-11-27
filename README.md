@@ -1,124 +1,90 @@
-# Retro Modern UI (Minecraft 1.12.2 Forge)
+# Modern UI: Rewind (Minecraft 1.12.2)
 
-[Modern UI for Minecraft](https://github.com/BloCamLimb/ModernUI-MC) 在 **Minecraft 1.12.2 Forge** 上的移植版。
+An unofficial **Minecraft 1.12.2** port of [Modern UI for Minecraft](https://github.com/BloCamLimb/ModernUI-MC) by BloCamLimb, providing two independent builds: a **Forge (Java 8)** edition and a full-framework **Cleanroom (Java 25 + Modern UI 3.13.0)** edition.
 
-原版 ModernUI-MC 依赖 ModernUI 框架（modernui-core + Arc3D），需要 Java 17+ 与 LWJGL3，
-无法在 1.12.2 Forge（Java 8 + LWJGL2）上运行。因此本移植版不包含 ModernUI 框架，
-而是参考原仓库的 `1.18.2` 分支，用 1.12.2 的 API 和 Mixin 原生重新实现了模组的各项功能。
-本项目基于 [CleanroomMC/ForgeDevEnv](https://github.com/CleanroomMC/ForgeDevEnv) 模板。
+> **Client-side only** — safe to use on any vanilla or modded 1.12.2 server without installing it on the server.
 
-## 项目结构
+## Editions & Requirements
 
-同一分支里有两个独立的 Gradle 构建，共用 `common/` 中的代码：
+Two separate JAR files are distributed for Minecraft 1.12.2. Install **only one** matching your mod loader:
 
-| 目录 | 内容 |
+| Edition | Artifact | Release Channel | Environment | Mod Dependencies |
+|---|---|---|---|---|
+| **Forge** | `modernui-forge-1.12.2-1.0.0.jar` | Release | Minecraft 1.12.2 Forge + **Java 8** | **[MixinBooter](https://www.curseforge.com/minecraft/mc-mods/mixinbooter) ≥ 8.0** (required) |
+| **Cleanroom** | `modernui-cleanroom-1.12.2-1.0.0.jar` | Beta | **[Cleanroom Loader](https://github.com/CleanroomMC/Cleanroom) ≥ 0.7.0-alpha** (built on `0.7.14-alpha`) + **Java 25** | **None** (Cleanroom natively provides Mixin / MixinBooter compatibility; `modernui-core` and `Arc3D` are bundled in the JAR) |
+
+> Note: Cleanroom 0.6.x uses GLFW, whereas Cleanroom 0.7.0+ migrated to SDL3. The Cleanroom edition strictly requires Cleanroom `0.7.0-alpha` or newer.
+
+## Repository Structure
+
+This repository contains two independent Gradle projects sharing code from `common/`:
+
+| Directory | Description |
 |---|---|
-| `common/` | 两个版本共用的源码与资源（必须兼容 Java 8），不单独构建 |
-| `forge/` | 普通 Forge 1.12.2 版（Java 8 + LWJGL2，ForgeDevEnv 模板，依赖 MixinBooter），把 `common/` 作为额外源码目录编译 |
-| `cleanroom/` | Cleanroom 版（Java 25 + LWJGL3/SDL3，Cleanroom 官方模组模板）。包含 Forge 版的全部功能，窗口模式改用 SDL 实现并额外支持"最大化（带边框）"；另外接入了真正的 ModernUI 框架（见下文） |
+| `common/` | Shared Java 8 source code and resources (text layout, tooltips, blur, window modes, smooth scrolling, local music player, classic settings center, translations, and assets) |
+| `forge/` | Standard Forge 1.12.2 build (Java 8 + LWJGL 2, ForgeDevEnv template, depends on MixinBooter 8.0+) |
+| `cleanroom/` | Cleanroom 1.12.2 build (Java 25 + LWJGL 3 / SDL 3, bundles `modernui-core 3.13.0` + `Arc3D Granite`, full Material 3 Settings Center, and SDF Modern Text Engine) |
+| `publish/` | Publishing assets (`logo.png` and CurseForge `description.md`) |
 
-## 已实现的功能
+## Features
 
-| 功能 | 说明 |
+### Shared Features (Forge & Cleanroom)
+
+| Feature | Description |
 |---|---|
-| 界面背景模糊 | 打开界面时对游戏画面做两次高斯模糊，半径可随动画渐变 |
-| 背景颜色与淡入 | 可配置 1~4 个角的渐变背景色，带淡入动画 |
-| 现代提示框 | 圆角、抗锯齿边框、阴影；边框颜色根据物品名称/稀有度自适应并循环变化；标题居中与分隔线；超长提示框自动滚动；可退回矩形样式 |
-| 平滑滚动 | 原版列表（`GuiSlot`）与 Forge 滚动列表（`GuiScrollingList`） |
-| 视野缩放 | 按住 C 键缩放 4 倍（安装 OptiFine 时自动禁用） |
-| 叮 | 游戏首次进入主菜单时播放提示音 |
-| 非活动窗口限制 | 窗口失去焦点/最小化时限制帧率、渐变降低主音量 |
-| 窗口模式 | 普通、全屏、无边框全屏、无边框最大化（占满桌面工作区，不遮挡任务栏）、窗口化、无边框窗口化；选择无边框模式时，F11 在该模式与普通窗口之间切换。多显示器时使用主显示器 |
-| 物品栏暂停 | 可选：打开物品栏时暂停单人游戏 |
-| 输入框撤销/重做 | 所有 `GuiTextField` 支持 Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z，连续输入会合并 |
-| 文字引擎 | 用 TrueType/OpenType 字体替换原版像素字体：按界面缩放的实际分辨率光栅化、抗锯齿；逐字符字体回退（中日韩文字等）；双向文本与阿拉伯文字形；支持全部 `§` 格式代码（颜色、粗体、斜体、下划线、删除线、乱码）；排版结果缓存 |
-| 彩色 Emoji | 使用 Google Noto Color Emoji 图片渲染 Emoji 序列（肤色、ZWJ 组合、按键帽等；未包含国旗图片，国旗显示为字母方块），按当前分辨率缩放；遵循 Emoji 呈现规则（如 ❤ 需要 VS16 才显示为彩色）；输入框中光标与删除不会拆开 Emoji |
-| Emoji 短代码 | 在聊天栏输入 Slack/Discord 风格的短代码（如 `:smile:`）会自动替换为 Emoji，可撤销 |
-| 本地音乐播放器 | 设置中心的"音乐"页：播放游戏目录下 `music` 文件夹中的 Ogg Vorbis（.ogg）和 WAV 文件；播放/暂停、上一首/下一首、可拖动的进度条（精确定位）与音量条；60 段频谱与随低音弹出的粒子效果；自动播放下一首。音量同时跟随游戏主音量和失焦降音量设置 |
-| 设置中心 | 仿照原版 ModernUI 的设置界面：标题、导航标签（带滑动指示条）、主题色分隔线，分类列出所有选项；开关、滑块与输入框带动画；悬停显示说明；修改即时生效，关闭时保存 |
-| Unicode 断行 | 自动换行（提示框、书本、聊天栏、告示牌）遵循 Unicode 断行规则：中日韩文字可在字与字之间换行，标点不会出现在行首；聊天栏换行后的行首不再有多余空格 |
-| 界面尺寸滑块 | 视频设置中的"界面尺寸"改为滑块，可选当前窗口支持的所有缩放倍数（自动、1、2、3、4…） |
-| 额外字体注册 | 自动注册 `resourcepacks` 和 `config/ModernUI/fonts` 文件夹中的 TTF/OTF 字体，也可在配置中指定字体文件或文件夹，之后即可在字体列表中按名称使用 |
+| Modern Text Engine | Replaces Minecraft's bitmap font with anti-aliased TrueType / OpenType fonts rasterized at actual display resolution; per-character fallback font chains (CJK, RTL/Arabic shaping), full `§` formatting codes (color, bold, italic, underline, strikethrough, obfuscated), and layout caching |
+| Shaderpack Compatibility | White-RGB `RGBA8` glyph atlases and OpenGL shader state preservation for compatibility with OptiFine Shaders and Iris API shaderpacks |
+| Color Emoji & Shortcodes | Bundled Google Noto Color Emoji (skin tones, ZWJ sequences, keycaps; flag emojis excluded) with Slack/Discord-style `:shortcode:` replacement in chat and grapheme-safe cursor/deletion handling |
+| Modern Tooltips | Rounded frames, anti-aliased borders, and drop shadows; item rarity & title-color adaptive borders (preserving the default 4-color pastel gradient on common items) with optional border color cycling; centered titles, title dividers, smooth Up/Down arrow-key scrolling for tall tooltips, and optional vanilla rectangle fallback |
+| Blurred & Animated Backgrounds | Two-pass Gaussian blur and 1-to-4-corner gradient fade-in backgrounds behind GUI screens, configurable blur blacklist, and radial blur toggle |
+| Window Modes & Inactive Throttling | Normal, fullscreen, borderless fullscreen, borderless maximized, windowed, and borderless windowed modes (`F11` toggles borderless/normal; Cleanroom also supports bordered maximized); automatic FPS cap and smooth master volume reduction when unfocused or minimized |
+| Quality of Life | Smooth scrolling for vanilla `GuiSlot` and Forge `GuiScrollingList`, 4x Zoom key (`C` by default, auto-disabled with OptiFine), customizable loading completion "Ding" sound & volume (with taskbar attention flash on Cleanroom), singleplayer inventory pause, `Ctrl+Z` / `Ctrl+Y` text field undo/redo, Unicode line breaking, full-range GUI Scale slider, and automatic extra font registration (`config/ModernUI/fonts` & `resourcepacks`) |
+| Local Music Player | Plays `.ogg` (Ogg Vorbis) and `.wav` files from the `music/` folder with a 60-band spectrum visualizer, bass particles, seekable progress bar, volume control, and playlist |
+| Settings Center (`Ctrl+K`) | Forge uses the native Classic Settings Center (with hover tooltips, right-click **Reset to Default**, and quick access to Forge's `GuiConfig`); Cleanroom defaults to the full Material 3 Settings Center (with an option to switch back to Classic) |
 
-## ModernUI 框架（仅 Cleanroom 版）
+### Cleanroom Edition Exclusives
 
-Cleanroom 版内置了原版使用的 ModernUI 框架（modernui-core 3.13.0 + Arc3D，打包进模组 jar），
-可以直接使用框架的 View 系统（`TextView`、`Button`、`Switch`、`SeekBar`、`EditText` 等控件、布局、动画、主题）：
+- **Full Modern UI 3.13.0 Framework (`modernui-core` + `Arc3D Granite`)**: Dedicated UI thread and offscreen rendering on OpenGL 3.3+, exposing `MuiModApi`, `MuiScreen`, `SimpleScreen`, `MenuScreen`, `MinecraftSurfaceView`, `ContainerDrawHelper`, `ContainerMenuView`, and global pre-key / render frame hooks for 1.12.2 addon mods.
+- **Material 3 Settings Center**: Navigation rail (Home / Preferences / Advanced Options / Music), 5-tab Preferences center, hover tooltips on all options, right-click Reset to Default, 4-corner tooltip color picker, Preferred Font accordion with native SDL3 file dialog for `.ttf`/`.otf` fonts, and developer diagnostics.
+- **Advanced Modern Text Engine (SDF + BitmapFont)**: GLSL SDF fill & stroke text shaders for crisp scaled/rotated 2D text and 3D world text (signs & nameplates), dynamic glyph atlases, vanilla `ascii.png` bitmap mixing modes (`IGNORE_ALL`, `KEEP_ASCII`, `KEEP_OTHER`, `KEEP_ALL`), and ICU4J line-breaking controls.
 
-- 视图运行在独立的 UI 线程上，绘制命令录制到 Arc3D Granite 表面，由游戏渲染线程提交并叠加到画面上
-- 鼠标（移动、按键、滚轮）与键盘（按键、字符输入）事件转发给视图；支持复制粘贴、文本/手形光标
-- 框架原本依赖 GLFW 创建窗口和计时，Cleanroom 使用 SDL3，因此用 Mixin 替换了框架中这部分代码，运行时不需要 GLFW
-- 框架内文字使用与文字引擎相同的字体设置（首选字体、后备字体、额外注册的字体），并支持彩色 Emoji：
-  框架 3.13 本身尚不能绘制 Emoji（原版也一样），这里用 Arc3D 的彩色字形接口绘制模组自带的 Noto Emoji 图片，
-  并修复了 Arc3D 彩色字形着色器的一个编译错误。修改字体设置后，已打开的框架界面会立即换用新字体
-- `MuiScreen` 是承载框架视图的 1.12.2 界面
+## Known Limitations
 
-**设置中心（框架版）**：Cleanroom 版的设置中心用框架视图重写，样式参照原版 ModernUI：
-左侧 Material 3 导航栏（图标 + 标签），右侧可滚动的分类卡片；开关、带滑块的数值输入、文本/列表输入（颜色列表带色块预览）、
-下拉框，悬停显示说明；音乐页有频谱、进度条、播放控制、音量和播放列表。修改即时生效，关闭时保存。
-两个版本的设置项定义在同一处（`SettingsSpec`），原生设置中心也由它生成；
-"通用"页中的"经典设置中心"可切换回原生实现（Forge 版始终使用原生实现）。
+- **Flag Emojis**: Country flag emojis (~260 assets) are intentionally excluded to keep JAR size reasonable.
+- **Forge Edition**: Due to Java 8 + LWJGL 2 constraints, `modernui-core`, SDF text shaders, bordered maximized window mode, and native OS file dialogs are exclusive to the Cleanroom edition.
+- **Audio Formats**: The local music player supports `.ogg` and `.wav` (MP3 / FLAC are not supported).
 
-文字引擎只作用于 `Minecraft.fontRenderer`，附魔台的标准银河字母和 Forge 加载界面不受影响。
-字体默认依次尝试 Source Han Sans CN Medium、Noto Sans、Segoe UI、San Francisco、Open Sans、
-Microsoft YaHei UI、SimHei、STHeiti、Segoe UI Symbol，未安装的会跳过，最后回退到 Java 的 SansSerif。
-1.12.2 没有 JSON 字体定义，因此资源包里的字体以"放进文件夹注册"的方式支持；
-TTC 字体集合在 Java 8 上只能注册第一个字体。
+## Building & Development Self-Tests
 
-在游戏中按 **Ctrl+K**，或在模组列表中点击 Config，可以打开设置中心。配置保存在
-`config/ModernUI/client.cfg`，设置中心里的"配置文件..."按钮会打开 Forge 自动生成的配置界面。
+**JDK 25** is required to run Gradle (the Forge build's Java 8 compilation toolchain is provisioned automatically).
 
-## 尚未移植
-
-- 文字引擎的高级部分：SDF 世界文字渲染、位图字体
-- 窗口模式中的"最大化（带边框）"（LWJGL2 没有最大化接口）；音乐播放器的 MP3/FLAC 格式与系统文件选择框
-- Forge 版不包含 ModernUI 框架（需要 Java 17+ 与 LWJGL3），框架只在 Cleanroom 版中提供
-- 框架版设置中心暂无原版的"恢复默认值"右键菜单
-- 国旗 Emoji：不支持，且不打算支持。模组自带的 Noto Emoji 图片不含国旗（区域指示符组合），
-  支持需要另外打包约 260 张国旗图片，因此本移植版不提供；国旗在游戏文字中显示为字母方块，在框架界面中显示为字母
-
-## 构建与运行
-
-需要 JDK 25 运行 Gradle（Java 8 工具链会自动下载）。在 `forge/` 目录下执行：
-
-```
+### Build Forge Edition
+```bash
 cd forge
-./gradlew build          # 输出到 forge/build/libs/modernui-<version>.jar
-./gradlew runClient      # 启动开发客户端，运行目录为 forge/run
+./gradlew clean build
+# Output: forge/build/libs/modernui-forge-1.12.2-1.0.0.jar
 ```
 
-运行时依赖 [MixinBooter](https://github.com/CleanroomMC/MixinBooter)（8.0 以上）。
-
-Cleanroom 版需要 JDK 25，在 `cleanroom/` 目录下执行（Cleanroom 自带 Mixin，不需要 MixinBooter）：
-
-```
+### Build Cleanroom Edition
+```bash
 cd cleanroom
-./gradlew build          # 输出到 cleanroom/build/libs/
-./gradlew runClient      # 运行目录为 cleanroom/run/client
+./gradlew clean build
+# Output: cleanroom/build/libs/modernui-cleanroom-1.12.2-1.0.0.jar (version derived from Git tag, e.g. 1.0.0-beta)
 ```
 
-开发自检：加上 `-Dmodernui.dev.selfTest=true` 启动客户端，会自动创建测试世界、
-在聊天栏输出格式化文本、多语言文字（含中文断行）与 Emoji、模拟输入 Emoji 短代码与退格、
-打开物品栏、暂停菜单与视频设置（并拖动界面尺寸滑块）、绘制示例提示框、
-放置告示牌与带名牌的盔甲架（并截取原版字体的对照图）、打开 F3 调试界面、
-切换到 1920×1080 下的界面缩放 4 和 1，截图保存到 `forge/run/screenshots/` 后退出。
-自检期间会静音，并关闭"失去焦点时暂停"，因此游戏窗口不需要在前台；结束时恢复原设置：
-
-```
+### Development Self-Tests
+```bash
+# Forge self-test (screenshots saved to forge/run/screenshots/)
+cd forge
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.forge.ModernUIPlugin -Dmodernui.dev.selfTest=true"
-```
 
-Cleanroom 版的框架自检（打开框架版设置中心，模拟点击开关、拖动滑块、输入数值、悬停说明、切换所有页面、播放音乐，
-检查关闭时保存，截图后恢复原配置并退出）：
-
-```
+# Cleanroom framework & text engine self-test (screenshots saved to cleanroom/run/client/screenshots/)
+cd cleanroom
 ./gradlew runClient "-Pextra_jvm_args=-Dfml.coreMods.load=icyllis.modernui.mc.cleanroom.ModernUIPlugin -Dmodernui.dev.frameworkTest=true"
 ```
 
-## 许可证
+## License & Credits
 
-与原项目相同，使用 [LGPL-3.0-or-later](LICENSE)。Modern UI 版权归 BloCamLimb 所有。
-
-Emoji 图片来自 [Google Noto Emoji](https://github.com/googlefonts/noto-emoji)，使用 Apache License 2.0，
-见 [assets/modernui/emoji/license.txt](src/main/resources/assets/modernui/emoji/license.txt)。
-Emoji 短代码数据（`emoji_data.json`）来自原 ModernUI-MC 项目。
+- Licensed under **[LGPL-3.0-or-later](LICENSE)**. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+- Unofficial Minecraft 1.12.2 port maintained by **Gvxwsur**, based on **[Modern UI for Minecraft](https://github.com/BloCamLimb/ModernUI-MC)** and **[ModernUI / Arc3D](https://github.com/BloCamLimb/ModernUI)** by **BloCamLimb** (LGPL-3.0-or-later).
+- Color emoji assets from **[Google Noto Emoji](https://github.com/googlefonts/noto-emoji)** under the Apache License 2.0; see [common/src/main/resources/assets/modernui/emoji/license.txt](common/src/main/resources/assets/modernui/emoji/license.txt).

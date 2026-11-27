@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to **Modern UI: Rewind** (Minecraft 1.12.2) are documented in this file.
+
+## [1.0.0] (Forge Release / Cleanroom Beta) - 2026-11-27
+
+Initial public release of **Modern UI: Rewind**, an unofficial Minecraft 1.12.2 port of Modern UI with separate **Forge (Release)** and **Cleanroom (Beta)** builds.
+
+### Shared Features (Forge & Cleanroom)
+- **Modern Text Engine & Typography**: Anti-aliased TrueType/OpenType font rendering, per-character fallback font chains (CJK, RTL/Arabic shaping, Unicode line breaking), full `§` formatting code support, and layout caching.
+- **Shaderpack Compatibility**: Switched glyph atlases to white-RGB `RGBA8` textures and preserved OpenGL shader state so text and UI render crisply under OptiFine Shaders and Iris API shaderpacks.
+- **Color Emoji & Shortcodes**: Bundled Google Noto Color Emoji (skin tones, ZWJ sequences, keycaps) with Slack/Discord-style `:shortcode:` replacement in chat and grapheme-safe cursor/deletion handling.
+- **Modern Tooltips**: Rounded borders with anti-aliased strokes and drop shadows, rarity & title-color adaptive borders (preserving the default 4-color pastel gradient for common `§f` items), border color cycling, centered titles, title dividers, and smooth Up/Down arrow-key scrolling for tall tooltips.
+- **Blurred & Animated Screen Backgrounds**: Two-pass Gaussian blur, 1-to-4-corner gradient fade-in backgrounds, configurable blur blacklist, and radial blur toggle.
+- **Window Modes & Inactive Throttling**: Normal, fullscreen, borderless fullscreen, borderless maximized, windowed, and borderless windowed modes; automatic framerate cap and smooth master volume reduction when unfocused or minimized.
+- **Quality of Life**: Smooth scrolling for vanilla `GuiSlot` and Forge `GuiScrollingList`, 4x Zoom key (auto-disabled with OptiFine), customizable loading completion "Ding" sound & volume, singleplayer inventory pause, `Ctrl+Z` / `Ctrl+Y` text field undo/redo, full-range GUI Scale slider, extra font registration (`config/ModernUI/fonts` & `resourcepacks`), and built-in `.ogg` / `.wav` local music player with 60-band spectrum visualizer.
+- **Classic Settings Center (`Ctrl+K`)**: Animated native settings screen with hover tooltips, right-click **Reset to Default** context menu on every option, and quick access to Forge's `GuiConfig`.
+
+### Cleanroom Edition Exclusives (`1.0.0` Beta, requires Cleanroom Loader ≥ 0.7.0-alpha)
+- **Full Modern UI 3.13.0 Framework**: Bundled `modernui-core 3.13.0` and `Arc3D Granite` running on SDL3 / LWJGL 3 with dedicated UI thread, offscreen rendering, and legacy OpenGL compatibility state isolation (`GL_ALPHA_TEST` fix for clean partial-rect animations).
+- **Material 3 Settings Center**: Full 5-tab Preferences center (Screen, View, Font, Extension, Text (MC)), Home dashboard, Advanced developer diagnostics, Music player, hover tooltips on all options, right-click Reset to Default, 4-corner tooltip color picker, and native SDL3 file dialog for loading external `.ttf`/`.otf` fonts.
+- **Advanced Modern Text Engine**: GLSL SDF fill & stroke text shaders for crisp scaled/rotated 2D text and 3D world text (signs, nameplates), dynamic glyph atlases, vanilla `ascii.png` bitmap font mixing modes, and ICU4J line-breaking controls.
+- **Modder APIs**: `MuiModApi`, `MuiScreen`, `SimpleScreen`, `MenuScreen`, `MinecraftSurfaceView`, `ContainerDrawHelper`, `ContainerMenuView`, and global pre-key / render frame hooks.
+- **SDL3 Enhancements**: Native bordered maximized window mode and taskbar attention flashing when loading finishes in the background.
+- **Build & Packaging**: Explicit `cleanroom@[0.7.0-alpha,)` dependency check, full Mixin `@Shadow` SRG remapping (`reobfJar`), and bundled `LICENSE` + `THIRD_PARTY_NOTICES.txt`.
