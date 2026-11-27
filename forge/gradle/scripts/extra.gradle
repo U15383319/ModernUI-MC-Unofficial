@@ -16,3 +16,8 @@ sourceSets {
         }
     }
 }
+
+// Modern UI: name the jar after the loader, the Cleanroom version is a separate jar
+base {
+    archivesName = 'modernui-forge-1.12.2'
+}
