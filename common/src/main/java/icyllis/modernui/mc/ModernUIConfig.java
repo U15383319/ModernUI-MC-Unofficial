@@ -392,6 +392,10 @@ public final class ModernUIConfig {
                 listener.run();
             }
         }
+        Runnable onApplied = ModernUI.sOnConfigApplied;
+        if (onApplied != null) {
+            onApplied.run();
+        }
     }
 
     /**

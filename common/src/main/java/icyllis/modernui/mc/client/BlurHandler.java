@@ -67,6 +67,13 @@ public enum BlurHandler {
     public static volatile float sMasterVolumeInactive = 1;
     public static volatile float sMasterVolumeMinimized = 1;
 
+    /**
+     * Optional per-screen blur override (e.g. {@code ScreenCallback.shouldBlurBackground()} on Cleanroom).
+     * Return {@code false} to block blur for the screen, {@code true} to allow normal rules.
+     */
+    @Nullable
+    public static volatile java.util.function.Predicate<GuiScreen> sShouldBlurScreen;
+
     private volatile List<Class<?>> mBlacklist = new ArrayList<>();
 
     private final int[] mBackgroundColor = new int[4];
@@ -112,11 +119,17 @@ public enum BlurHandler {
 
         boolean blocked = false;
         if (hasScreen && sBlurEffect) {
-            final Class<?> t = nextScreen.getClass();
-            for (Class<?> c : mBlacklist) {
-                if (c.isAssignableFrom(t)) {
-                    blocked = true;
-                    break;
+            java.util.function.Predicate<GuiScreen> filter = sShouldBlurScreen;
+            if (filter != null && !filter.test(nextScreen)) {
+                blocked = true;
+            }
+            if (!blocked) {
+                final Class<?> t = nextScreen.getClass();
+                for (Class<?> c : mBlacklist) {
+                    if (c.isAssignableFrom(t)) {
+                        blocked = true;
+                        break;
+                    }
                 }
             }
         }

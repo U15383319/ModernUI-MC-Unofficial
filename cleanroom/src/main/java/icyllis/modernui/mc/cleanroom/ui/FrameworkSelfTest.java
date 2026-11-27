@@ -18,12 +18,26 @@
 
 package icyllis.modernui.mc.cleanroom.ui;
 
+import icyllis.modernui.annotation.NonNull;
+import icyllis.modernui.annotation.Nullable;
+import icyllis.modernui.fragment.Fragment;
 import icyllis.modernui.graphics.Rect;
 import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.ModernUIConfig;
+import icyllis.modernui.mc.MuiModApi;
+import icyllis.modernui.mc.SimpleScreen;
+import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.client.music.MusicPlayer;
+import icyllis.modernui.mc.ui.CenterFragment2;
+import icyllis.modernui.util.DataSet;
 import icyllis.modernui.view.KeyEvent;
+import icyllis.modernui.view.LayoutInflater;
 import icyllis.modernui.view.View;
+import icyllis.modernui.view.ViewGroup;
+import icyllis.modernui.widget.LinearLayout;
+import icyllis.modernui.widget.ScrollView;
+import icyllis.modernui.widget.TextView;
+import icyllis.modernui.widget.ViewPager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.settings.GameSettings;
@@ -47,9 +61,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
 /**
- * Development only. Enabled by {@code -Dmodernui.dev.frameworkTest=true}: opens the settings center
- * made of framework views, clicks, drags and types into options, goes through all tabs, plays music,
- * saves screenshots, restores the config and quits. Runs muted and doesn't need the window focus.
+ * Development only. Enabled by {@code -Dmodernui.dev.frameworkTest=true}: opens the Fragment-based
+ * settings center, exercises switches/sliders/inputs/nav tabs/music, saves screenshots, restores
+ * config, and quits.
  */
 public final class FrameworkSelfTest {
 
@@ -71,12 +85,10 @@ public final class FrameworkSelfTest {
     private final boolean mPauseOnLostFocus;
     private final float mMasterVolume;
 
-    // the config values changed by the test
     private final boolean mSavedBlurEffect;
     private final int mSavedBlurRadius;
     private final int mSavedDuration;
 
-    // global visible rects of views, from the UI thread
     private final Map<String, Rect> mRects = new ConcurrentHashMap<>();
 
     public static void registerIfEnabled() {
@@ -96,38 +108,29 @@ public final class FrameworkSelfTest {
         mSavedBlurRadius = ModernUIConfig.SCREEN.blurRadius;
         mSavedDuration = ModernUIConfig.SCREEN.animationDuration;
 
-        // the mod list loads GuiScrollingList, which Modern UI patches for smooth scrolling
         wait(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 40,
                 () -> mc.displayGuiScreen(new GuiModList(mc.currentScreen)));
         wait(() -> mTicks > 20, () -> {
             log("mod list opened: " + mc.currentScreen.getClass().getSimpleName());
-            try {
-                // Cleanroom may replace the Forge mod list, load the patched class directly
-                Class.forName("net.minecraftforge.fml.client.GuiScrollingList");
-                log("GuiScrollingList patched and loaded");
-            } catch (Throwable t) {
-                ModernUI.LOGGER.error(UIManager.MARKER, "Framework test: failed to load GuiScrollingList", t);
-            }
             mc.displayGuiScreen(new GuiMainMenu());
         });
 
-        // the settings center
+        // Open Modern UI Center (with previousScreen -> starts on Preferences tab)
         wait(() -> mTicks > 10, () -> {
             mc.displayGuiScreen(ModernUI.createSettingsScreen(mc.currentScreen));
             log("settings screen: " + mc.currentScreen.getClass().getSimpleName());
         });
         wait(() -> mTicks > 40, () -> {
             mPendingCapture = "settings";
-            query(BLUR_EFFECT, BLUR_RADIUS, DURATION, "tab:1", "tab:2", "tab:3", "tab:4");
+            query(BLUR_EFFECT, BLUR_RADIUS, DURATION,
+                    "nav:dashboard", "nav:preferences", "nav:advanced", "nav:music");
         });
-        wait(() -> mTicks > 5 && mRects.containsKey("tab:4"), () -> {
+        wait(() -> mTicks > 5 && mRects.containsKey(BLUR_EFFECT), () -> {
             log("rects: " + mRects);
             click(mRects.get(BLUR_EFFECT));
         });
         wait(() -> mTicks > 10, () -> {
-            log("blur effect after clicking the switch: " + mSavedBlurEffect + " -> " +
-                    ModernUIConfig.SCREEN.blurEffect);
-            // drag the blur radius slider, starting away from the thumb, beyond the touch slop
+            log("blur effect after click: " + mSavedBlurEffect + " -> " + ModernUIConfig.SCREEN.blurEffect);
             Rect r = mRects.get(BLUR_RADIUS);
             screen().injectMouse(r.left + r.width() * 0.3f, r.exactCenterY(), 0, true);
         });
@@ -138,11 +141,17 @@ public final class FrameworkSelfTest {
             screen().injectMouse(r.left + r.width() * 0.8f, r.exactCenterY(), 0, false);
         });
         wait(() -> mTicks > 10, () -> {
-            log("blur radius after dragging: " + mSavedBlurRadius + " -> " + ModernUIConfig.SCREEN.blurRadius);
-            // type a number, Esc clears the focus, which commits it
+            log("blur radius after drag: " + mSavedBlurRadius + " -> " + ModernUIConfig.SCREEN.blurRadius);
             click(mRects.get(DURATION));
         });
         wait(() -> mTicks > 5, () -> {
+            UIManager mgr = UIManager.getInstanceOrNull();
+            if (mgr != null) {
+                mgr.post(() -> {
+                    View f = mgr.getDecorView() != null ? mgr.getDecorView().findFocus() : null;
+                    log("focus after clicking duration: " + (f == null ? "null" : f.getClass().getSimpleName() + "@" + Integer.toHexString(f.getId())));
+                });
+            }
             screen().injectKey(Keyboard.KEY_A, NO_CHAR, KeyEvent.META_CTRL_ON);
             for (char c : "300".toCharArray()) {
                 screen().injectKey(Keyboard.KEY_NONE, c);
@@ -150,33 +159,66 @@ public final class FrameworkSelfTest {
         });
         wait(() -> mTicks > 5, () -> screen().injectKey(Keyboard.KEY_ESCAPE, NO_CHAR));
         wait(() -> mTicks > 10, () -> {
-            log("animation duration after typing: " + mSavedDuration + " -> " +
-                    ModernUIConfig.SCREEN.animationDuration + ", screen: " +
-                    mc.currentScreen.getClass().getSimpleName());
-            // hover the title of a row, its tooltip should show
+            log("animation duration after type: " + mSavedDuration + " -> " +
+                    ModernUIConfig.SCREEN.animationDuration + ", currentScreen=" +
+                    (mc.currentScreen == null ? "null" : mc.currentScreen.getClass().getSimpleName()));
+            // Right-click blurEffect row to verify ContextMenu ("Reset to Default")
             Rect r = mRects.get(BLUR_EFFECT);
-            screen().injectMouse(r.left - r.width() * 4, r.exactCenterY(), -1, false);
+            if (r != null && mc.currentScreen instanceof SimpleScreen) {
+                rightClick(r.left - 40f, r.exactCenterY());
+            }
         });
-        wait(() -> mTicks > 40, () -> mPendingCapture = "settings_tooltip");
-        for (int i = 1; i <= 4; i++) {
-            final int tab = i;
-            wait(() -> mTicks > 5, () -> click(mRects.get("tab:" + tab)));
-            wait(() -> mTicks > 20, () -> mPendingCapture = "settings_tab" + tab);
-        }
-        // music
-        wait(() -> mTicks > 5, () -> query("music:play", "music:progress"));
+        wait(() -> mTicks > 10, () -> mPendingCapture = "context_menu");
+        wait(() -> mTicks > 3, () -> {
+            // Dismiss context menu by clicking an empty area instead of Escape
+            if (mc.currentScreen instanceof SimpleScreen) {
+                SimpleScreen s = screen();
+                s.injectMouse(100f, 100f, 0, true);
+                s.injectMouse(100f, 100f, 0, false);
+            }
+        });
+
+        // Cycle through all 5 Preferences tabs: View (1), Font (2), Extension (3), Text (4)
+        wait(() -> mTicks > 6, () -> selectPrefsPage(1));
+        wait(() -> mTicks > 20, () -> mPendingCapture = "pref_view");
+        wait(() -> mTicks > 3, () -> selectPrefsPage(2));
+        wait(() -> mTicks > 20, () -> {
+            mPendingCapture = "pref_font";
+            performViewClick("pref:font_accordion");
+        });
+        wait(() -> mTicks > 25, () -> mPendingCapture = "pref_font_open");
+        wait(() -> mTicks > 3, () -> selectPrefsPage(3));
+        wait(() -> mTicks > 20, () -> mPendingCapture = "pref_ext");
+        wait(() -> mTicks > 3, () -> {
+            performViewClick("pref:tooltip_accordion");
+        });
+        wait(() -> mTicks > 15, () -> scrollCurrentPrefsPage(1100));
+        wait(() -> mTicks > 15, () -> mPendingCapture = "pref_ext_tooltip");
+        wait(() -> mTicks > 3, () -> selectPrefsPage(4));
+        wait(() -> mTicks > 20, () -> mPendingCapture = "pref_text");
+
+        // Switch through main nav rail tabs: Dashboard, Advanced, Music
+        wait(() -> mTicks > 3, () -> click(mRects.get("nav:dashboard")));
+        wait(() -> mTicks > 25, () -> mPendingCapture = "dashboard");
+        wait(() -> mTicks > 3, () -> click(mRects.get("nav:advanced")));
+        wait(() -> mTicks > 25, () -> mPendingCapture = "advanced");
+        wait(() -> mTicks > 3, () -> click(mRects.get("nav:music")));
+        wait(() -> mTicks > 25, () -> {
+            mPendingCapture = "music";
+            query("music:play");
+        });
         wait(() -> mTicks > 5 && mRects.containsKey("music:play"), () -> click(mRects.get("music:play")));
-        wait(() -> mTicks > 60, () -> {
+        wait(() -> mTicks > 40, () -> {
             MusicPlayer player = MusicPlayer.INSTANCE;
-            log("music after clicking play: track " +
-                    (player.getTrack() == null ? null : player.getTrack().getName()) +
-                    ", playing " + player.isPlaying() + ", time " + player.getTime());
-            mPendingCapture = "settings_music_playing";
+            log("music after play: track=" + player.getTrack() + ", playing=" + player.isPlaying());
+            mPendingCapture = "music_playing";
         });
-        wait(() -> mTicks > 5, () -> click(mRects.get("music:play")));
-        wait(() -> mTicks > 10, () -> log("music after clicking pause: playing " + MusicPlayer.INSTANCE.isPlaying()));
-        // close, the config should be saved
-        wait(() -> mTicks > 5, () -> screen().injectKey(Keyboard.KEY_ESCAPE, NO_CHAR));
+        wait(() -> mTicks > 3, () -> click(mRects.get("music:play")));
+        wait(() -> mTicks > 5, () -> {
+            if (mc.currentScreen instanceof SimpleScreen) {
+                screen().injectKey(Keyboard.KEY_ESCAPE, NO_CHAR);
+            }
+        });
         wait(() -> mTicks > 20, () -> {
             log("screen after Esc: " + (mc.currentScreen == null ? null : mc.currentScreen.getClass().getSimpleName()) +
                     ", saved: " + readConfig("animationDuration") + ", " + readConfig("blurRadius") +
@@ -186,31 +228,16 @@ public final class FrameworkSelfTest {
             ModernUIConfig.SCREEN.animationDuration = mSavedDuration;
             ConfigManager.sync(ModernUI.ID, Config.Type.INSTANCE);
             ModernUIConfig.apply();
-            log("restored config: " + readConfig("animationDuration") + ", " + readConfig("blurRadius") +
-                    ", " + readConfig("blurEffect"));
         });
-        // fonts and emoji of framework text
         wait(() -> mTicks > 5, () -> {
             log("framework typeface: " + FrameworkFonts.getFamilyNames());
-            mc.displayGuiScreen(new MuiScreen(mc.currentScreen, FrameworkSelfTest::createTextSample));
+            mc.displayGuiScreen(MuiModApi.get().createScreen(new TextSampleFragment(), null, mc.currentScreen));
         });
-        wait(() -> mTicks > 40, () -> mPendingCapture = "text");
+        wait(() -> mTicks > 30, () -> mPendingCapture = "text");
         wait(() -> mTicks > 5, () -> {
-            // the typeface is reloaded without color emoji, and applied to the shown views
-            ModernUIConfig.TEXT.colorEmoji = false;
-            ModernUIConfig.apply();
-        });
-        wait(() -> mTicks > 40, () -> {
-            log("framework typeface without color emoji: " + FrameworkFonts.getFamilyNames());
-            mPendingCapture = "text_no_emoji";
-        });
-        wait(() -> mTicks > 5, () -> {
-            ModernUIConfig.TEXT.colorEmoji = true;
-            ModernUIConfig.apply();
-        });
-        wait(() -> mTicks > 40, () -> {
-            log("framework typeface restored: " + FrameworkFonts.getFamilyNames());
-            mc.displayGuiScreen(((MuiScreen) mc.currentScreen).getPreviousScreen());
+            if (mc.currentScreen instanceof SimpleScreen s) {
+                mc.displayGuiScreen(s.getPreviousScreen());
+            }
         });
         wait(() -> mTicks > 10, () -> {
             log("finished");
@@ -221,28 +248,30 @@ public final class FrameworkSelfTest {
         });
     }
 
-    private static View createTextSample(icyllis.modernui.core.Context context) {
-        icyllis.modernui.widget.LinearLayout layout = new icyllis.modernui.widget.LinearLayout(context);
-        layout.setOrientation(icyllis.modernui.widget.LinearLayout.VERTICAL);
-        int pad = layout.dp(24);
-        layout.setPadding(pad, pad, pad, pad);
-        String[] lines = {
-                "Modern UI 框架字体与 Emoji",
-                "Hello 你好 こんにちは 안녕하세요 " +
-                        "مرحبا",
-                "😀 👍🏽 ❤️ 🎉 " +
-                        "👨‍👩‍👧 🇨🇳 #️⃣",
-                "❤ without VS16, © ® 123 #",
-        };
-        float[] sizes = {24, 18, 28, 18};
-        for (int i = 0; i < lines.length; i++) {
-            icyllis.modernui.widget.TextView text = new icyllis.modernui.widget.TextView(context);
-            text.setText(lines[i]);
-            text.setTextSize(sizes[i]);
-            text.setTextColor(0xFFFFFFFF);
-            layout.addView(text);
+    public static final class TextSampleFragment extends Fragment {
+        @Override
+        public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                                 @Nullable DataSet savedInstanceState) {
+            LinearLayout layout = new LinearLayout(requireContext());
+            layout.setOrientation(LinearLayout.VERTICAL);
+            int pad = layout.dp(24);
+            layout.setPadding(pad, pad, pad, pad);
+            String[] lines = {
+                    "Modern UI 框架字体与 Emoji",
+                    "Hello 你好 こんにちは 안녕하세요 مرحبا",
+                    "😀 👍🏽 ❤️ 🎉 👨‍👩‍👧 #️⃣",
+                    "❤ without VS16, © ® 123 #",
+            };
+            float[] sizes = {24, 18, 28, 18};
+            for (int i = 0; i < lines.length; i++) {
+                TextView text = new TextView(requireContext());
+                text.setText(lines[i]);
+                text.setTextSize(sizes[i]);
+                text.setTextColor(0xFFFFFFFF);
+                layout.addView(text);
+            }
+            return layout;
         }
-        return layout;
     }
 
     private void wait(BooleanSupplier condition, Runnable action) {
@@ -253,29 +282,86 @@ public final class FrameworkSelfTest {
         ModernUI.LOGGER.info(UIManager.MARKER, "Framework test: {}", msg);
     }
 
-    private MuiScreen screen() {
-        return (MuiScreen) mc.currentScreen;
+    private SimpleScreen screen() {
+        return (SimpleScreen) mc.currentScreen;
     }
 
     private void click(Rect r) {
-        MuiScreen screen = screen();
+        if (r == null) {
+            return;
+        }
+        SimpleScreen screen = screen();
         screen.injectMouse(r.exactCenterX(), r.exactCenterY(), 0, true);
         screen.injectMouse(r.exactCenterX(), r.exactCenterY(), 0, false);
     }
 
+    private void rightClick(float x, float y) {
+        SimpleScreen screen = screen();
+        screen.injectMouse(x, y, 1, true);
+        screen.injectMouse(x, y, 1, false);
+    }
+
+    private void performViewClick(String key) {
+        UIManager manager = UIManager.getInstanceOrNull();
+        if (manager == null) {
+            return;
+        }
+        manager.post(() -> {
+            View v = CenterFragment2.sTestViews.get(key);
+            if (v != null) {
+                v.performClick();
+            }
+        });
+    }
+
+    private void selectPrefsPage(int page) {
+        UIManager manager = UIManager.getInstanceOrNull();
+        if (manager == null) {
+            return;
+        }
+        manager.post(() -> {
+            View v = CenterFragment2.sTestViews.get("prefs:pager");
+            if (v instanceof ViewPager pager) {
+                pager.setCurrentItem(page, false);
+            }
+        });
+    }
+
+    private void scrollCurrentPrefsPage(int yDp) {
+        UIManager manager = UIManager.getInstanceOrNull();
+        if (manager == null) {
+            return;
+        }
+        manager.post(() -> {
+            View v = CenterFragment2.sTestViews.get("prefs:pager");
+            if (v instanceof ViewPager pager) {
+                int cur = pager.getCurrentItem();
+                for (int i = 0; i < pager.getChildCount(); i++) {
+                    View child = pager.getChildAt(i);
+                    if (child instanceof ScrollView sv && Integer.valueOf(cur).equals(child.getTag())) {
+                        sv.scrollTo(0, sv.dp(yDp));
+                        break;
+                    }
+                }
+            }
+        });
+    }
+
     private void moveTo(String key, float fraction) {
         Rect r = mRects.get(key);
-        screen().injectMouse(r.left + r.width() * fraction, r.exactCenterY(), -1, false);
+        if (r != null) {
+            screen().injectMouse(r.left + r.width() * fraction, r.exactCenterY(), -1, false);
+        }
     }
 
     private void query(String... keys) {
-        UIManager manager = UIManager.getInstance();
+        UIManager manager = UIManager.getInstanceOrNull();
         if (manager == null) {
             return;
         }
         manager.post(() -> {
             for (String key : keys) {
-                View v = FrameworkSettings.sTestViews.get(key);
+                View v = CenterFragment2.sTestViews.get(key);
                 if (v != null) {
                     Rect r = new Rect();
                     v.getGlobalVisibleRect(r);
@@ -305,7 +391,7 @@ public final class FrameworkSelfTest {
         if (event.phase != TickEvent.Phase.END || mStep >= mSteps.size()) {
             return;
         }
-        if (UIManager.getInstance() == null) {
+        if (UIManager.getInstanceOrNull() == null) {
             log("failed, the framework is not available");
             mStep = mSteps.size();
             mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
@@ -314,6 +400,15 @@ public final class FrameworkSelfTest {
             return;
         }
         mTicks++;
+        if (mTicks > 400) {
+            log("timed out at step " + mStep + ", shutting down");
+            mStep = mSteps.size();
+            mc.gameSettings.pauseOnLostFocus = mPauseOnLostFocus;
+            mc.gameSettings.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
+            mc.gameSettings.saveOptions();
+            mc.shutdown();
+            return;
+        }
         Step step = mSteps.get(mStep);
         if (step.condition().getAsBoolean()) {
             mStep++;

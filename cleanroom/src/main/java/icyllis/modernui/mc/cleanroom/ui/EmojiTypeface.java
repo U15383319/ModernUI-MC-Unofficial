@@ -26,6 +26,7 @@ import icyllis.arc3d.sketch.StrikeDesc;
 import icyllis.arc3d.sketch.Typeface;
 import icyllis.modernui.graphics.text.EmojiFont;
 import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.UIManager;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;

@@ -23,6 +23,7 @@ import icyllis.modernui.graphics.text.EmojiFont;
 import icyllis.modernui.graphics.text.FontFamily;
 import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.ModernUIConfig;
+import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.text.FontCollection;
 import icyllis.modernui.mc.text.TextLayoutEngine;
 import icyllis.modernui.text.Typeface;
@@ -61,6 +62,7 @@ public final class FrameworkFonts {
     });
 
     private static volatile Typeface sTypeface;
+    private static volatile FontFamily sFirstFontFamily;
     private static volatile List<String> sFamilyNames = List.of();
     // lazily created, on the loader thread
     private static EmojiFont sEmojiFont;
@@ -77,6 +79,14 @@ public final class FrameworkFonts {
     public static Typeface getTypeface() {
         Typeface typeface = sTypeface;
         return typeface != null ? typeface : Typeface.SANS_SERIF;
+    }
+
+    /**
+     * @return the first resolved non-emoji font family, or null if none
+     */
+    @Nullable
+    public static FontFamily getFirstFontFamily() {
+        return sFirstFontFamily;
     }
 
     /**
@@ -119,12 +129,16 @@ public final class FrameworkFonts {
                 families.add(new FontFamily(emojiFont));
             }
         }
+        FontFamily firstResolved = null;
         Set<String> names = new LinkedHashSet<>();
         names.add(first);
         names.addAll(Arrays.asList(fallbacks));
         for (String name : names) {
             FontFamily family = findFamily(name);
             if (family != null) {
+                if (firstResolved == null) {
+                    firstResolved = family;
+                }
                 families.add(family);
             }
         }
@@ -133,6 +147,7 @@ public final class FrameworkFonts {
         for (FontFamily family : families) {
             familyNames.add(family.getFamilyName());
         }
+        sFirstFontFamily = firstResolved;
         sFamilyNames = List.copyOf(familyNames);
         sTypeface = typeface;
         ModernUI.LOGGER.info(UIManager.MARKER, "Loaded framework typeface in {}ms: {}",

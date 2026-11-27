@@ -24,7 +24,7 @@ import static org.lwjgl.input.Keyboard.*;
 /**
  * Maps LWJGL 2 key codes (used by Minecraft 1.12.2) to GLFW key codes (used by the framework).
  */
-final class KeyMapper {
+public final class KeyMapper {
 
     private static final int[] TABLE = new int[256];
 
@@ -82,7 +82,7 @@ final class KeyMapper {
     private KeyMapper() {
     }
 
-    static int toGlfw(int lwjglKey) {
+    public static int toGlfw(int lwjglKey) {
         if (lwjglKey >= 0 && lwjglKey < TABLE.length) {
             return TABLE[lwjglKey];
         }

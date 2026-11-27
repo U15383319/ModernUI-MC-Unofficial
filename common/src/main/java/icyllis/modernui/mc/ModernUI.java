@@ -52,6 +52,13 @@ public final class ModernUI {
     public static volatile Runnable sOnFontsChanged;
 
     /**
+     * Called on the main thread when {@link ModernUIConfig#apply()} runs.
+     * Used by Cleanroom to apply framework-only config values; null otherwise.
+     */
+    @Nullable
+    public static volatile Runnable sOnConfigApplied;
+
+    /**
      * Creates the settings center made of Modern UI framework views, from the previous screen.
      * Only available on Cleanroom, where the framework can run; null otherwise.
      */
