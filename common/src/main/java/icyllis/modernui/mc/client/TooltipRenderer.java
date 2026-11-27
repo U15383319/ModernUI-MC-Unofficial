@@ -189,10 +189,14 @@ public final class TooltipRenderer implements ScrollController.IListener {
                     int c = it.nextInt();
                     float[] hsv = new float[3];
                     ColorUtil.RGBToHSV(c, hsv);
-                    // reduce saturation and clamp brightness (matching upstream ModernUI-MC)
-                    hsv[1] = Math.min(hsv[1], 0.9f);
-                    hsv[2] = Math.max(0.2f, Math.min(hsv[2], 0.85f));
-                    hsvColors.add(hsv);
+                    // Ignore achromatic formatting codes (§f white, §7/§8 gray, §0 black) because
+                    // 1.12.2 GuiScreen.getItemToolTip always prepends §f for EnumRarity.COMMON
+                    if (hsv[1] >= 0.15f) {
+                        // reduce saturation and clamp brightness (matching upstream ModernUI-MC)
+                        hsv[1] = Math.min(hsv[1], 0.9f);
+                        hsv[2] = Math.max(0.2f, Math.min(hsv[2], 0.85f));
+                        hsvColors.add(hsv);
+                    }
                 }
                 if (!hsvColors.isEmpty()) {
                     int size = hsvColors.size();
