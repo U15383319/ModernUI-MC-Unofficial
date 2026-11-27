@@ -27,7 +27,6 @@ import icyllis.modernui.annotation.Nullable;
 import icyllis.modernui.graphics.text.LineBreakConfig;
 import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.MuiModApi;
-import icyllis.modernui.mc.client.OptiFineIntegration;
 import icyllis.modernui.text.TextDirectionHeuristic;
 import icyllis.modernui.text.TextDirectionHeuristics;
 import icyllis.modernui.view.View;
@@ -617,7 +616,7 @@ public final class ModernTextEngine implements TextEngineBackend,
         final int baseRes = mResLevel;
         final int sdfRes = adjustPixelDensityForSdf(baseRes);
         if (sCurrentInWorldRendering) {
-            if (sUseTextShadersInWorld && !OptiFineIntegration.isShaderPackLoaded() &&
+            if (sUseTextShadersInWorld && !ModernUI.areShadersEnabled() &&
                     ModernTextShader.isFillAvailable()) {
                 return new RenderChoice(MODE_SDF_FILL, sdfRes);
             }

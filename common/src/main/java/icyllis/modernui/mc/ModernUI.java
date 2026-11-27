@@ -19,6 +19,8 @@
 package icyllis.modernui.mc;
 
 import icyllis.modernui.mc.client.ClientEventHandler;
+import icyllis.modernui.mc.client.IrisApiIntegration;
+import icyllis.modernui.mc.client.OptiFineIntegration;
 import icyllis.modernui.mc.client.ui.CenterScreen;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.common.config.Config;
@@ -75,6 +77,19 @@ public final class ModernUI {
             return factory.apply(previous);
         }
         return new CenterScreen(previous);
+    }
+
+    /**
+     * Returns whether a shader pack is currently active via OptiFine or an Iris-compatible shader mod.
+     */
+    public static boolean areShadersEnabled() {
+        if (OptiFineIntegration.isOptiFineLoaded() && OptiFineIntegration.isShaderPackLoaded()) {
+            return true;
+        }
+        if (IrisApiIntegration.isIrisApiLoaded()) {
+            return IrisApiIntegration.isShaderPackInUse();
+        }
+        return false;
     }
 
     private ModernUI() {

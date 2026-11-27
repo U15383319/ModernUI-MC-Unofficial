@@ -60,6 +60,7 @@ import icyllis.modernui.lifecycle.ViewModelStoreOwner;
 import icyllis.modernui.mc.cleanroom.ModernUIFrameworkConfig;
 import icyllis.modernui.mc.cleanroom.ui.FrameworkFonts;
 import icyllis.modernui.mc.client.BlurHandler;
+import icyllis.modernui.mc.client.IrisApiIntegration;
 import icyllis.modernui.mc.client.OptiFineIntegration;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.text.ModernTextEngine;
@@ -817,9 +818,10 @@ public final class UIManager implements LifecycleOwner {
         int coreMem = LayoutCache.getMemoryUsage();
         pw.printf("LayoutCore: Count=%d, Size=%s (%d bytes)%n",
                 coreN, TextUtils.binaryCompact(coreMem), coreMem);
-        pw.printf("OptiFine: Loaded=%s, ShaderPack=%s, RadialBlur=%s%n",
+        pw.printf("Shaders: OptiFine=%s, IrisApi=%s, Active=%s, RadialBlur=%s%n",
                 OptiFineIntegration.isOptiFineLoaded(),
-                OptiFineIntegration.isShaderPackLoaded(),
+                IrisApiIntegration.isIrisApiLoaded(),
+                ModernUI.areShadersEnabled(),
                 BlurHandler.INSTANCE.isRadialBlurActive());
 
         MuiModApi.dispatchOnDebugDump(pw);
