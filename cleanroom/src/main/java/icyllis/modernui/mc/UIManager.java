@@ -873,6 +873,18 @@ public final class UIManager implements LifecycleOwner {
         final int vertexArray = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         final int arrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
         try {
+            // Reset legacy compatibility-profile GL states that Arc3D Granite (Core Profile)
+            // does not manage. Minecraft 1.12.2 leaves GL_ALPHA_TEST enabled (alpha > 0.1),
+            // which discards alpha=0 fragments emitted by partial-rect BlendMode.CLEAR draws
+            // and causes previous frames / fragment transitions to ghost permanently.
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_COLOR_LOGIC_OP);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL11.glColorMask(true, true, true, true);
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
             if (recording != null) {
                 boolean added = context.addTask(recording);
                 recording.close();

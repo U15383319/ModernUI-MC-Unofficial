@@ -60,7 +60,8 @@ import javax.annotation.Nullable;
         version = "@{MOD_VERSION}",
         clientSideOnly = true,
         acceptedMinecraftVersions = "[1.12.2]",
-        guiFactory = "icyllis.modernui.mc.client.ModernUIGuiFactory")
+        guiFactory = "icyllis.modernui.mc.client.ModernUIGuiFactory",
+        dependencies = "required:cleanroom@[0.7.0-alpha,);")
 public final class ModernUICleanroom {
 
     @Mod.EventHandler

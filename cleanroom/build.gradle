@@ -157,3 +157,64 @@ tasks.withType(JavaExec).configureEach {
 tasks.named('javadoc', Javadoc) {
     exclude '**/mixin/**'
 }
+
+// CleanroomGradle 0.22.0 configures Mixin AP with -AoutRefMapFile but omits -AoutTsrgFile,
+// leaving @Shadow fields/methods in Mixin classes unremapped in reobfJar. Capture Mixin's
+// generated TSRG mappings and merge them with mcp2srg.tsrg for reobfJar.
+abstract class MixinOutTsrgArgumentProvider implements CommandLineArgumentProvider {
+    @OutputFile
+    abstract RegularFileProperty getOutTsrg()
+
+    @Override
+    Iterable<String> asArguments() {
+        return ["-AoutTsrgFile=${outTsrg.get().asFile.absolutePath}".toString()]
+    }
+}
+
+abstract class MergeTsrgTask extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getBaseMappings()
+
+    @InputFile
+    @Optional
+    abstract RegularFileProperty getMixinMappings()
+
+    @OutputFile
+    abstract RegularFileProperty getOutputMappings()
+
+    @TaskAction
+    void merge() {
+        File out = outputMappings.get().asFile
+        out.parentFile.mkdirs()
+        StringBuilder sb = new StringBuilder()
+        sb.append(baseMappings.get().asFile.getText('UTF-8'))
+        if (sb.length() > 0 && sb.charAt(sb.length() - 1) != ('\n' as char)) {
+            sb.append('\n')
+        }
+        File mixinFile = mixinMappings.getOrNull()?.asFile
+        if (mixinFile != null && mixinFile.isFile()) {
+            sb.append(mixinFile.getText('UTF-8'))
+        }
+        out.setText(sb.toString(), 'UTF-8')
+    }
+}
+
+def mixinOutTsrgFile = layout.buildDirectory.file('cleanroom_gradle/userdev/mixin-out.tsrg')
+def mergedReobfTsrgFile = layout.buildDirectory.file('cleanroom_gradle/userdev/mcp2srg-merged.tsrg')
+
+tasks.named('compileJava', JavaCompile).configure {
+    def provider = objects.newInstance(MixinOutTsrgArgumentProvider)
+    provider.outTsrg.set(mixinOutTsrgFile)
+    options.compilerArgumentProviders.add(provider)
+}
+
+def mergeReobfMappings = tasks.register('mergeReobfMappings', MergeTsrgTask) {
+    dependsOn 'compileJava'
+    baseMappings.set(tasks.named('extractUserdevMcpToSrg').flatMap { it.output })
+    mixinMappings.set(mixinOutTsrgFile)
+    outputMappings.set(mergedReobfTsrgFile)
+}
+
+tasks.named('reobfJar').configure {
+    map.setFrom(mergeReobfMappings.flatMap { it.outputMappings })
+}
