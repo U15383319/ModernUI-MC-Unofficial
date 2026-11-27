@@ -182,14 +182,15 @@ public final class GlyphManager {
         g.setColor(Color.WHITE);
         g.drawGlyphVector(vector, PADDING - bounds.x, PADDING - bounds.y);
 
-        // extract alpha channel
+        // upload as RGBA8 (255, 255, 255, alpha) to match vanilla font textures so GLSL shaders
+        // (OptiFine/Iris) sample RGB=(1,1,1) instead of (0,0,0) from GL_ALPHA8
         ByteBuffer buffer = mUploadBuffer;
         buffer.clear();
         int[] row = new int[width];
         for (int y = 0; y < height; y++) {
             mImage.getRGB(0, y, width, 1, row, 0, width);
             for (int x = 0; x < width; x++) {
-                buffer.put((byte) (row[x] >>> 24));
+                buffer.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) (row[x] >>> 24));
             }
         }
         buffer.flip();
@@ -204,10 +205,9 @@ public final class GlyphManager {
         GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height,
-                GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, buffer);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
 
         final float inv = 1.0f / ATLAS_SIZE;
         return new GlyphInfo(atlas.texture,
@@ -225,7 +225,7 @@ public final class GlyphManager {
             mImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
             mGraphics = mImage.createGraphics();
             applyHints(mGraphics);
-            mUploadBuffer = GLAllocation.createDirectByteBuffer(w * h);
+            mUploadBuffer = GLAllocation.createDirectByteBuffer(w * h * 4);
         }
     }
 
@@ -355,20 +355,20 @@ public final class GlyphManager {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
-        // zero initialized
-        ByteBuffer zeros = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE * (color ? 4 : 1));
+        // initialize to transparent (white RGB for monochrome glyph atlas to avoid dark linear-filter fringes)
+        ByteBuffer init = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE * 4);
+        if (!color) {
+            for (int i = 0; i < ATLAS_SIZE * ATLAS_SIZE; i++) {
+                init.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) 0);
+            }
+            init.flip();
+        }
         GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        if (color) {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, ATLAS_SIZE, ATLAS_SIZE, 0,
-                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zeros);
-        } else {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA8, ATLAS_SIZE, ATLAS_SIZE, 0,
-                    GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
-        }
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, ATLAS_SIZE, ATLAS_SIZE, 0,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, init);
         return texture;
     }
 

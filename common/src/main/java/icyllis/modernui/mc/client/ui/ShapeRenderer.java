@@ -133,6 +133,7 @@ public final class ShapeRenderer {
         float halfHeight = (bottom - top) / 2f;
         radius = Math.min(radius, Math.min(halfWidth, halfHeight));
 
+        final int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GlStateManager.disableTexture2D();
         GlStateManager.disableAlpha();
         GlStateManager.enableBlend();
@@ -159,7 +160,7 @@ public final class ShapeRenderer {
         tessellator.draw();
         GlStateManager.popMatrix();
 
-        GL20.glUseProgram(0);
+        GL20.glUseProgram(prevProgram);
         GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
     }

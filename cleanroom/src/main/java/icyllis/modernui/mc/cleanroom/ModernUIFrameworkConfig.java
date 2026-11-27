@@ -60,8 +60,11 @@ public final class ModernUIFrameworkConfig {
     @Config.Comment("Cleanroom Modern Text Engine (SDF, BitmapFont, ICU4J Bidi & LineBreak)")
     public static final TextEngineConfig TEXT = new TextEngineConfig();
 
+    @Config.Ignore
     public static final ViewConfig DEFAULT_VIEW = new ViewConfig();
+    @Config.Ignore
     public static final DeveloperConfig DEFAULT_DEVELOPER = new DeveloperConfig();
+    @Config.Ignore
     public static final TextEngineConfig DEFAULT_TEXT = new TextEngineConfig();
 
     private static volatile String[] sLastTheme;

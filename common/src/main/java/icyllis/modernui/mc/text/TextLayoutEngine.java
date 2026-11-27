@@ -648,12 +648,13 @@ public final class TextLayoutEngine {
         final float baseline = y + sBaselineOffset;
 
         final boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        GlStateManager.enableTexture2D();
         if (!blend) {
             GlStateManager.enableBlend();
-            GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         }
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
 
         final BufferBuilder buffer = mBuffer;
         int boundTexture = 0;

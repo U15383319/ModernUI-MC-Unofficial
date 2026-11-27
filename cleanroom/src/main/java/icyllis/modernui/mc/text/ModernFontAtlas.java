@@ -131,7 +131,7 @@ public final class ModernFontAtlas {
     }
 
     public long getMemorySize() {
-        return (long) mWidth * mHeight * (mMaskFormat == Engine.MASK_FORMAT_A8 ? 1L : 4L);
+        return (long) mWidth * mHeight * 4L;
     }
 
     @Nullable
@@ -180,10 +180,23 @@ public final class ModernFontAtlas {
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
 
         if (mMaskFormat == Engine.MASK_FORMAT_A8) {
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0,
-                    rect.x(), rect.y(), rect.width(), rect.height(),
-                    GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, pixels);
+            // Expand A8 alpha mask to RGBA8 (255, 255, 255, alpha) so OptiFine/Iris GLSL shaders
+            // sample RGB=(1,1,1) instead of (0,0,0), while fixed-function and SDF shaders keep using alpha.
+            int count = rect.width() * rect.height();
+            ByteBuffer rgba = MemoryUtil.memAlloc(count * 4);
+            try {
+                int base = pixels.position();
+                for (int i = 0; i < count; i++) {
+                    rgba.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put(pixels.get(base + i));
+                }
+                rgba.flip();
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0,
+                        rect.x(), rect.y(), rect.width(), rect.height(),
+                        GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
+            } finally {
+                MemoryUtil.memFree(rgba);
+            }
         } else {
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0,
@@ -303,7 +316,7 @@ public final class ModernFontAtlas {
         }
 
         int newTexture = createTexture(mWidth, mHeight);
-        copyTexture(mTexture, newTexture, oldWidth, oldHeight, mMaskFormat == Engine.MASK_FORMAT_A8);
+        copyTexture(mTexture, newTexture, oldWidth, oldHeight);
         GlStateManager.deleteTexture(mTexture);
         mTexture = newTexture;
 
@@ -352,39 +365,37 @@ public final class ModernFontAtlas {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
         }
 
-        int bpp = mMaskFormat == Engine.MASK_FORMAT_A8 ? 1 : 4;
-        ByteBuffer zeros = MemoryUtil.memCalloc(width * height * bpp);
+        ByteBuffer init = MemoryUtil.memCalloc(width * height * 4);
         try {
+            if (mMaskFormat == Engine.MASK_FORMAT_A8) {
+                for (int i = 0; i < width * height; i++) {
+                    init.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) 0);
+                }
+                init.flip();
+            }
             GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-            if (mMaskFormat == Engine.MASK_FORMAT_A8) {
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_ALPHA8, width, height, 0,
-                        GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
-            } else {
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0,
-                        GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zeros);
-                if (mUseMipmaps) {
-                    int mw = width >> 1;
-                    int mh = height >> 1;
-                    zeros.limit(mw * mh * 4);
-                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 1, GL11.GL_RGBA8, mw, mh, 0,
-                            GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zeros);
-                }
-            }
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0,
+                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, init);
+            if (mUseMipmaps) {
+                int mw = width >> 1;
+                int mh = height >> 1;
+                init.clear();
+                init.limit(mw * mh * 4);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 1, GL11.GL_RGBA8, mw, mh, 0,
+                        GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, init);
+            }
         } finally {
-            MemoryUtil.memFree(zeros);
+            MemoryUtil.memFree(init);
         }
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
         return tex;
     }
 
-    private static void copyTexture(int srcTex, int dstTex, int width, int height, boolean isA8) {
-        int bpp = isA8 ? 1 : 4;
-        int format = isA8 ? GL11.GL_ALPHA : GL11.GL_RGBA;
-        ByteBuffer pixels = MemoryUtil.memAlloc(width * height * bpp);
+    private static void copyTexture(int srcTex, int dstTex, int width, int height) {
+        ByteBuffer pixels = MemoryUtil.memAlloc(width * height * 4);
         int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
             GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
@@ -392,19 +403,17 @@ public final class ModernFontAtlas {
             GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, srcTex);
-            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, format, GL11.GL_UNSIGNED_BYTE, pixels);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
 
             GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, dstTex);
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, width, height,
-                    format, GL11.GL_UNSIGNED_BYTE, pixels);
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
         } finally {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
             MemoryUtil.memFree(pixels);
@@ -452,24 +461,23 @@ public final class ModernFontAtlas {
                 }
             }
         }
-        // clear chunk pixels to zero
-        int bpp = mMaskFormat == Engine.MASK_FORMAT_A8 ? 1 : 4;
-        ByteBuffer zeros = MemoryUtil.memCalloc(CHUNK_SIZE * CHUNK_SIZE * bpp);
+        // clear chunk pixels (white RGB, zero alpha for A8)
+        ByteBuffer clear = MemoryUtil.memCalloc(CHUNK_SIZE * CHUNK_SIZE * 4);
         int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, mTexture);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
             if (mMaskFormat == Engine.MASK_FORMAT_A8) {
-                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, chunk.x, chunk.y, CHUNK_SIZE, CHUNK_SIZE,
-                        GL11.GL_ALPHA, GL11.GL_UNSIGNED_BYTE, zeros);
-            } else {
-                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, chunk.x, chunk.y, CHUNK_SIZE, CHUNK_SIZE,
-                        GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zeros);
+                for (int i = 0; i < CHUNK_SIZE * CHUNK_SIZE; i++) {
+                    clear.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) 0);
+                }
+                clear.flip();
             }
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, mTexture);
             GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, chunk.x, chunk.y, CHUNK_SIZE, CHUNK_SIZE,
+                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, clear);
         } finally {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
-            MemoryUtil.memFree(zeros);
+            MemoryUtil.memFree(clear);
         }
         ModernUI.LOGGER.debug(ModernGlyphManager.MARKER,
                 "Compacted font atlas chunk #{}, evicted {} glyphs", idx, evicted);
@@ -486,9 +494,7 @@ public final class ModernFontAtlas {
         if (mTexture == 0 || mWidth <= 0 || mHeight <= 0) {
             return;
         }
-        boolean isA8 = mMaskFormat == Engine.MASK_FORMAT_A8;
-        Bitmap bitmap = Bitmap.createBitmap(mWidth, mHeight,
-                isA8 ? Bitmap.Format.GRAY_8 : Bitmap.Format.RGBA_8888);
+        Bitmap bitmap = Bitmap.createBitmap(mWidth, mHeight, Bitmap.Format.RGBA_8888);
         try (bitmap) {
             int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, mTexture);
@@ -496,11 +502,10 @@ public final class ModernFontAtlas {
             GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0,
-                    isA8 ? GL11.GL_ALPHA : GL11.GL_RGBA,
-                    GL11.GL_UNSIGNED_BYTE, bitmap.getAddress());
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0,
+                    GL11.GL_RGBA,
+                    GL11.GL_UNSIGNED_BYTE, bitmap.getAddress());
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
             File parent = outFile.getParentFile();
             if (parent != null) {

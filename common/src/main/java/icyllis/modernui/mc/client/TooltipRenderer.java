@@ -633,6 +633,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
                 GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 
+        final int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(program);
         GL20.glUniform4f(TooltipShader.uPushData0, sizeX, sizeY, sCornerRadius, sBorderWidth / 2f);
         float rainbowOffset = 0;
@@ -672,7 +673,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
         tessellator.draw();
         GlStateManager.popMatrix();
 
-        GL20.glUseProgram(0);
+        GL20.glUseProgram(prevProgram);
 
         GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
