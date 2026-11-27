@@ -240,6 +240,8 @@ public final class SettingsSpec {
                         () -> t.titleBreak, v -> t.titleBreak = v))
                 .add(new BoolItem("modernui.config.tooltip.exactPositioning",
                         () -> t.exactPositioning, v -> t.exactPositioning = v))
+                .add(new IntItem("modernui.config.tooltip.arrowScrollFactor", 0, 180, 5,
+                        () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v))
                 .add(new Category("modernui.center.category.tooltipColors"))
                 .add(new StringListItem("modernui.config.tooltip.colorFill", true,
                         () -> t.colorFill, v -> t.colorFill = v))
@@ -289,6 +291,10 @@ public final class SettingsSpec {
                 .add(new Category("modernui.center.category.extension"))
                 .add(new BoolItem("modernui.config.general.ding",
                         () -> g.ding, v -> g.ding = v))
+                .add(new StringItem("modernui.config.general.dingSound",
+                        () -> g.dingSound, v -> g.dingSound = v))
+                .add(new DoubleItem("modernui.config.general.dingVolume", 0, 1, 0.05, 2,
+                        () -> g.dingVolume, v -> g.dingVolume = v))
                 .add(new BoolItem("modernui.config.general.zoom",
                         () -> g.zoom, v -> g.zoom = v))
                 .add(new BoolItem("modernui.config.general.smoothScrolling",
