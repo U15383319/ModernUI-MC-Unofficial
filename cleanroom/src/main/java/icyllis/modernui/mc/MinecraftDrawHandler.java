@@ -19,6 +19,7 @@
 package icyllis.modernui.mc;
 
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.ref.WeakReference;
@@ -57,6 +58,13 @@ public class MinecraftDrawHandler {
         try {
             renderer.onDraw(mouseX, mouseY, partialTicks, guiScale, p.mAlpha);
         } finally {
+            RenderHelper.disableStandardItemLighting();
+            GlStateManager.disableLighting();
+            GlStateManager.disableRescaleNormal();
+            GlStateManager.enableTexture2D();
+            GlStateManager.enableAlpha();
+            GlStateManager.enableDepth();
+            GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
             GlStateManager.popMatrix();
         }
     }

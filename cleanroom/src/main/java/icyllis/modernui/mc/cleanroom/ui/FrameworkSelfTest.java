@@ -22,6 +22,9 @@ import icyllis.modernui.annotation.NonNull;
 import icyllis.modernui.annotation.Nullable;
 import icyllis.modernui.fragment.Fragment;
 import icyllis.modernui.graphics.Rect;
+import icyllis.modernui.mc.ContainerDrawHelper;
+import icyllis.modernui.mc.ContainerMenuView;
+import icyllis.modernui.mc.MinecraftSurfaceView;
 import icyllis.modernui.mc.ModernUI;
 import icyllis.modernui.mc.ModernUIConfig;
 import icyllis.modernui.mc.MuiModApi;
@@ -33,7 +36,10 @@ import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.client.music.MusicPlayer;
 import icyllis.modernui.mc.text.ModernTextEngine;
 import icyllis.modernui.mc.ui.CenterFragment2;
+import icyllis.modernui.mc.ui.ThemeControl;
+import icyllis.modernui.resources.TypedValue;
 import icyllis.modernui.util.DataSet;
+import icyllis.modernui.view.Gravity;
 import icyllis.modernui.view.KeyEvent;
 import icyllis.modernui.view.LayoutInflater;
 import icyllis.modernui.view.View;
@@ -47,7 +53,12 @@ import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.GameSettings;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryBasic;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.SoundCategory;
@@ -274,6 +285,9 @@ public final class FrameworkSelfTest {
                     ", optifine=" + OptiFineIntegration.isOptiFineLoaded() +
                     ", shaderPack=" + OptiFineIntegration.isShaderPackLoaded());
         });
+        wait(() -> mTicks > 5, () -> mc.displayGuiScreen(
+                MuiModApi.get().createScreen(new ContainerHelperTestFragment(), null, new GuiMainMenu())));
+        wait(() -> mTicks > 25, () -> mPendingCapture = "container_helper");
         wait(() -> mTicks > 5, () -> mc.displayGuiScreen(new GuiMainMenu()));
         wait(() -> mTicks > 10, () -> {
             log("finished");
@@ -425,6 +439,102 @@ public final class FrameworkSelfTest {
                     12, 10, 0xFFFFFFFF);
             GuiUtils.drawHoveringText(mStack, mLines, 24, 36, width, height, -1, mc.fontRenderer);
             super.drawScreen(mouseX, mouseY, partialTicks);
+        }
+    }
+
+    /**
+     * Exercises modder-facing {@link ContainerMenuView} and {@link ContainerDrawHelper} inside a
+     * Material 3 Modern UI {@link Fragment}.
+     */
+    public static final class ContainerHelperTestFragment extends Fragment {
+
+        @Override
+        public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                                 @Nullable DataSet savedInstanceState) {
+            var context = requireContext();
+            var root = new LinearLayout(context);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setGravity(Gravity.CENTER_HORIZONTAL);
+            int pad = root.dp(24);
+            root.setPadding(pad, pad, pad, pad);
+
+            var card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            ThemeControl.makeOutlinedCard(context, card, new TypedValue());
+            int cardPad = root.dp(16);
+            card.setPadding(cardPad, cardPad, cardPad, cardPad);
+
+            var title = new TextView(context);
+            title.setText("ContainerDrawHelper & ContainerMenuView");
+            title.setTextSize(18);
+            card.addView(title);
+
+            var subtitle = new TextView(context);
+            subtitle.setText("Embedded 9-slot ContainerMenuView + 2x scaled MinecraftSurfaceView item showcase");
+            subtitle.setTextSize(13);
+            var subLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            subLp.topMargin = root.dp(4);
+            subLp.bottomMargin = root.dp(14);
+            card.addView(subtitle, subLp);
+
+            // Build a sample 9-slot Container
+            InventoryBasic inv = new InventoryBasic("Demo", false, 9);
+            inv.setInventorySlotContents(0, new ItemStack(Items.DIAMOND_SWORD));
+            inv.setInventorySlotContents(1, new ItemStack(Items.GOLDEN_APPLE, 8, 1));
+            inv.setInventorySlotContents(2, new ItemStack(Blocks.DRAGON_EGG));
+            inv.setInventorySlotContents(3, new ItemStack(Items.NETHER_STAR, 4));
+            inv.setInventorySlotContents(4, new ItemStack(Items.DIAMOND_PICKAXE));
+            inv.setInventorySlotContents(5, new ItemStack(Items.REDSTONE, 64));
+            inv.setInventorySlotContents(6, new ItemStack(Items.EMERALD, 32));
+            inv.setInventorySlotContents(7, new ItemStack(Items.ENDER_PEARL, 16));
+            inv.setInventorySlotContents(8, new ItemStack(Items.GOLDEN_CARROT, 48));
+
+            Container sampleContainer = new Container() {
+                {
+                    for (int i = 0; i < 9; i++) {
+                        addSlotToContainer(new Slot(inv, i, i * 18, 0));
+                    }
+                }
+
+                @Override
+                public boolean canInteractWith(EntityPlayer playerIn) {
+                    return true;
+                }
+            };
+
+            var menuView = new ContainerMenuView(context);
+            menuView.setContainer(sampleContainer);
+            menuView.setSlotScale(1.25f);
+            var menuLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            menuLp.bottomMargin = root.dp(16);
+            card.addView(menuView, menuLp);
+
+            // Hero 2x scaled item preview using ContainerDrawHelper.createItemRenderer
+            var heroRow = new LinearLayout(context);
+            heroRow.setOrientation(LinearLayout.HORIZONTAL);
+            heroRow.setGravity(Gravity.CENTER);
+
+            ItemStack[] showcase = {
+                    new ItemStack(Blocks.DRAGON_EGG),
+                    new ItemStack(Items.GOLDEN_APPLE, 1, 1),
+                    new ItemStack(Items.NETHER_STAR)
+            };
+            for (ItemStack item : showcase) {
+                var sv = new MinecraftSurfaceView(context);
+                sv.setRenderer(ContainerDrawHelper.createItemRenderer(sv, () -> item, true, true));
+                var lp = new LinearLayout.LayoutParams(root.dp(64), root.dp(64));
+                lp.setMargins(root.dp(8), 0, root.dp(8), 0);
+                heroRow.addView(sv, lp);
+            }
+            card.addView(heroRow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            root.addView(card, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return root;
         }
     }
 
