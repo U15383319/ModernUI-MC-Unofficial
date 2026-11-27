@@ -264,3 +264,50 @@ modernui.center.extension.dingSound=Ding Sound
 modernui.center.extension.dingSound.tooltip=Custom sound event ID to play when loaded (empty = default XP orb pickup).
 modernui.center.extension.dingVolume=Ding Volume
 modernui.center.extension.dingVolume.tooltip=Volume of the ding sound effect when the game finishes loading.
+
+modernui.center.screen.guiScale.tooltip=Controls the GUI scale factor. Auto chooses a scale based on the current window size.
+modernui.center.screen.backgroundOpacity.tooltip=Adjusts the alpha opacity of the GUI background color.
+modernui.center.screen.backgroundDuration.tooltip=Fade-in duration of GUI background color and blur radius in milliseconds. (0 = OFF)
+modernui.center.screen.blurRadius.tooltip=Radius of the two-pass Gaussian blur applied behind GUI screens.
+modernui.center.screen.windowMode.tooltip=Controls the window mode. Normal does nothing; when a borderless mode is chosen, F11 toggles between it and a normal window.
+modernui.center.screen.framerateInactive.tooltip=Framerate limit while the window is inactive (unfocused or minimized), 0 = no limit.
+modernui.center.screen.framerateMinimized.tooltip=Framerate limit while the window is minimized, 0 = same as inactive limit.
+modernui.center.screen.masterVolumeInactive.tooltip=Master volume multiplier while the window is inactive, 1 = no change.
+modernui.center.screen.masterVolumeMinimized.tooltip=Master volume multiplier while the window is minimized, 1 = same as inactive multiplier.
+modernui.center.view.scrollbarSize.tooltip=Default width of Modern UI scrollbars in dp.
+modernui.center.view.touchSlop.tooltip=Distance the pointer can move before a drag starts scrolling, in dp.
+modernui.center.view.hoverSlop.tooltip=Distance the pointer can wander while still considered hovering stationary, in dp.
+modernui.center.view.minScrollbarTouchTarget.tooltip=Minimum clickable target size for scrollbar thumbs, in dp.
+modernui.center.view.minimumFlingVelocity.tooltip=Minimum velocity to initiate a fling scroll, in dp per second.
+modernui.center.view.maximumFlingVelocity.tooltip=Maximum velocity for fling scrolling, in dp per second.
+modernui.center.view.scrollFriction.tooltip=Friction coefficient applied to scroll flings; smaller values coast farther.
+modernui.center.view.overscrollDistance.tooltip=Maximum overscroll edge-effect distance in dp.
+modernui.center.view.overflingDistance.tooltip=Maximum overfling edge-effect distance in dp.
+modernui.center.view.verticalScrollFactor.tooltip=Vertical scroll distance per mouse wheel tick, in dp.
+modernui.center.view.horizontalScrollFactor.tooltip=Horizontal scroll distance per Shift+wheel tick, in dp.
+modernui.center.view.hoverTooltipShowTimeout.tooltip=Delay in milliseconds before a hover tooltip appears.
+modernui.center.view.hoverTooltipHideTimeout.tooltip=Duration in milliseconds before an idle hover tooltip automatically hides.
+modernui.center.view.uiSounds.tooltip=Play click sound effects for Modern UI framework controls.
+modernui.center.system.theme.tooltip=Global Material 3 theme and color overlay resource IDs for Modern UI screens.
+modernui.center.system.forceRtlLayout.tooltip=Force right-to-left (RTL) layout direction instead of following the current locale.
+modernui.center.system.globalFontScale.tooltip=Global text scale multiplier for Modern UI framework screens.
+modernui.center.system.globalAnimationScale.tooltip=Global duration multiplier for Modern UI framework animations.
+modernui.center.system.developerMode.tooltip=Enable developer mode to unlock debug shortcuts (Ctrl+Shift+Y/P/N/M/T/G) and layout bounds.
+modernui.center.font.firstFont.tooltip=Primary font family used first. Click to expand and pick a system font or browse a local .ttf/.otf file.
+modernui.center.font.antiAliasing.tooltip=Enable anti-aliasing for Minecraft text rendering.
+key.modernui.zoom.tooltip=Hold the Zoom key (C by default) for 4x zoom. Automatically disabled when OptiFine is installed.
+modernui.center.extension.tooltip.tooltip=Enable Modern UI tooltip rendering, or disable to restore vanilla tooltips.
+modernui.center.tooltip.roundedShapes.tooltip=Use rounded tooltip corners and soft drop shadows instead of vanilla rectangles.
+modernui.center.tooltip.centerTitle.tooltip=Center-align the item title line in tooltips.
+modernui.center.tooltip.titleBreak.tooltip=Draw a horizontal divider line beneath the tooltip title.
+modernui.center.tooltip.exactPositioning.tooltip=Position tooltips on exact physical pixels for smoother movement; required for arrow-key scrolling.
+modernui.center.tooltip.backgroundOpacity.tooltip=Adjusts the background fill opacity of Modern UI tooltips.
+modernui.center.tooltip.borderStyle.tooltip=Click to expand corner radius, border width, shadow, adaptive colors, cycle time, and 4-corner color picker.
+modernui.center.tooltip.borderWidth.tooltip=Stroke width of the rounded tooltip border.
+modernui.center.tooltip.cornerRadius.tooltip=Corner radius of rounded tooltips.
+modernui.center.tooltip.shadowRadius.tooltip=Blur radius of the drop shadow around rounded tooltips.
+modernui.center.tooltip.shadowOpacity.tooltip=Opacity of the drop shadow around rounded tooltips.
+modernui.center.text.baseFontSize.tooltip=Base font size in GUI scaled pixels (vanilla is 8).
+modernui.center.text.baselineShift.tooltip=Vertical baseline offset in GUI scaled pixels (vanilla is 7).
+modernui.center.text.shadowOffset.tooltip=Text drop-shadow offset in GUI scaled pixels.
+modernui.center.text.cacheLifespan.tooltip=Recycle time for unused text layout cache entries, in seconds.

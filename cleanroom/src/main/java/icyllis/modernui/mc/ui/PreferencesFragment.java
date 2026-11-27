@@ -535,6 +535,7 @@ public class PreferencesFragment extends Fragment {
             firstLine.setBackground(new RippleDrawable(ColorStateList.valueOf(tvVal.data), null,
                     new ColorDrawable(~0)));
             firstLine.setMinimumHeight(firstLine.dp(36));
+            applyTooltip(firstLine, "modernui.center.font.firstFont");
             category.addView(firstLine, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
             CenterFragment2.sTestViews.put("pref:font_accordion", firstLine);
 
@@ -716,6 +717,7 @@ public class PreferencesFragment extends Fragment {
         icon.setTintList(title.getTextColors());
         title.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, icon, null);
         title.setOnClickListener(new TooltipBorderAccordion(category, mOnConfigChanged));
+        applyTooltip(title, "modernui.center.tooltip.borderStyle");
 
         category.addView(title, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         CenterFragment2.sTestViews.put("pref:tooltip_accordion", title);
@@ -935,12 +937,16 @@ public class PreferencesFragment extends Fragment {
         params.setMargins(dp6, 0, dp6, 0);
         layout.setLayoutParams(params);
 
-        String tooltip = name + ".tooltip";
-        if (I18n.hasKey(tooltip)) {
-            layout.setTooltipText(I18n.format(tooltip));
-        }
+        applyTooltip(layout, name);
         layout.setMinimumHeight(layout.dp(44));
         return layout;
+    }
+
+    static void applyTooltip(@NonNull View target, @NonNull String key) {
+        String tooltip = key + ".tooltip";
+        if (I18n.hasKey(tooltip)) {
+            target.setTooltipText(I18n.format(tooltip).replace("\\n", "\n"));
+        }
     }
 
     @NonNull
@@ -976,10 +982,7 @@ public class PreferencesFragment extends Fragment {
         params.setMargins(dp6, 0, dp6, 0);
         layout.setLayoutParams(params);
 
-        String tooltip = name + ".tooltip";
-        if (I18n.hasKey(tooltip)) {
-            layout.setTooltipText(I18n.format(tooltip));
-        }
+        applyTooltip(layout, name);
         layout.setMinimumHeight(layout.dp(44));
         return layout;
     }
@@ -1057,6 +1060,7 @@ public class PreferencesFragment extends Fragment {
         params.setMargins(dp6, 0, dp6, 0);
         layout.setMinimumHeight(layout.dp(44));
         layout.setLayoutParams(params);
+        applyTooltip(layout, "modernui.center.screen.guiScale");
         return layout;
     }
 
@@ -1608,10 +1612,7 @@ public class PreferencesFragment extends Fragment {
             title.setText(I18n.format(name));
             title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
             title.setTextSize(14);
-            String tooltip = name + ".tooltip";
-            if (I18n.hasKey(tooltip)) {
-                title.setTooltipText(I18n.format(tooltip));
-            }
+            applyTooltip(option, name);
             var tp = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1);
             tp.gravity = Gravity.CENTER_VERTICAL;
             option.addView(title, tp);
@@ -1724,10 +1725,7 @@ public class PreferencesFragment extends Fragment {
             title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
             title.setTextSize(14);
             title.setMinWidth(option.dp(60));
-            String tooltip = name + ".tooltip";
-            if (I18n.hasKey(tooltip)) {
-                title.setTooltipText(I18n.format(tooltip));
-            }
+            applyTooltip(option, name);
             var tp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 2);
             tp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
             option.addView(title, tp);

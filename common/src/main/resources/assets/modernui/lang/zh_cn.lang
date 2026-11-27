@@ -264,3 +264,50 @@ modernui.center.extension.dingSound=加载提示音
 modernui.center.extension.dingSound.tooltip=游戏加载完成时播放的自定义音效 ID（留空使用默认经验球拾取音效）。
 modernui.center.extension.dingVolume=加载提示音量
 modernui.center.extension.dingVolume.tooltip=游戏加载完成时“叮”提示音的播放音量。
+
+modernui.center.screen.guiScale.tooltip=调整游戏界面的整体缩放倍率，“自动”将按当前窗口尺寸选择合适倍率。
+modernui.center.screen.backgroundOpacity.tooltip=调整界面背景的整体不透明度（直接修改背景颜色的 Alpha 通道）。
+modernui.center.screen.backgroundDuration.tooltip=界面背景颜色与模糊半径的平滑淡入动画时长（毫秒）。（0 = 关闭）
+modernui.center.screen.blurRadius.tooltip=两次高斯卷积模糊的半径强度，数值越大背景越模糊。
+modernui.center.screen.windowMode.tooltip=控制游戏窗口模式，普通模式不做修改；选择无边框模式时，按 F11 可在无边框与普通窗口间切换。
+modernui.center.screen.framerateInactive.tooltip=窗口失去焦点或最小化时的帧率上限，0 = 不限制。
+modernui.center.screen.framerateMinimized.tooltip=窗口最小化时的帧率上限，0 = 与失焦帧率相同。
+modernui.center.screen.masterVolumeInactive.tooltip=窗口失去焦点或最小化时的主音量倍率，1 = 不改变。
+modernui.center.screen.masterVolumeMinimized.tooltip=窗口最小化时的主音量倍率，1 = 与失焦音量相同。
+modernui.center.view.scrollbarSize.tooltip=Modern UI 界面滚动条的默认宽度（dp）。
+modernui.center.view.touchSlop.tooltip=鼠标拖拽开始触发滚动前允许移动的最小像素距离（dp）。
+modernui.center.view.hoverSlop.tooltip=判定鼠标悬停保持静止时允许抖动的像素范围（dp）。
+modernui.center.view.minScrollbarTouchTarget.tooltip=滚动条滑块的最小可点击区域尺寸（dp）。
+modernui.center.view.minimumFlingVelocity.tooltip=触发惯性滑动的最小速度（dp/秒）。
+modernui.center.view.maximumFlingVelocity.tooltip=惯性滑动允许的最大速度（dp/秒）。
+modernui.center.view.scrollFriction.tooltip=列表滑动时的阻尼摩擦系数，数值越小滑行越远。
+modernui.center.view.overscrollDistance.tooltip=列表滚到边界时允许过度拉动的最大回弹距离（dp）。
+modernui.center.view.overflingDistance.tooltip=列表快速滑到边界时允许过度回弹的最大距离（dp）。
+modernui.center.view.verticalScrollFactor.tooltip=滚轮滚动一格时的垂直滚动距离（dp）。
+modernui.center.view.horizontalScrollFactor.tooltip=按住 Shift 滚动滚轮时的水平滚动距离（dp）。
+modernui.center.view.hoverTooltipShowTimeout.tooltip=鼠标悬停在控件上多久后显示详细提示（毫秒）。
+modernui.center.view.hoverTooltipHideTimeout.tooltip=鼠标悬停提示显示后自动隐藏的超时时间（毫秒）。
+modernui.center.view.uiSounds.tooltip=点击 Modern UI 设置界面按钮和控件时播放点击音效。
+modernui.center.system.theme.tooltip=Modern UI 界面全局 Material 3 主题与配色叠加资源 ID。
+modernui.center.system.forceRtlLayout.tooltip=强制使用从右到左（RTL）的界面布局方向，否则跟随当前语言设置。
+modernui.center.system.globalFontScale.tooltip=Modern UI 设置界面文字的全局缩放倍率。
+modernui.center.system.globalAnimationScale.tooltip=Modern UI 界面所有过渡动画的时长倍率（数值越大动画越慢）。
+modernui.center.system.developerMode.tooltip=启用开发者模式，解锁高级调试快捷键（Ctrl+Shift+Y/P/N/M/T/G）与布局边界检查。
+modernui.center.font.firstFont.tooltip=优先使用的字体家族，点击可展开下拉列表选择系统字体或浏览本地 .ttf/.otf 文件。
+modernui.center.font.antiAliasing.tooltip=为游戏文字启用抗锯齿平滑边缘。
+key.modernui.zoom.tooltip=按住缩放键（默认 C 键）将视野放大 4 倍，安装 OptiFine 时自动禁用。
+modernui.center.extension.tooltip.tooltip=启用 Modern UI 现代化物品提示框样式，关闭则恢复原版提示框。
+modernui.center.tooltip.roundedShapes.tooltip=启用圆角提示框与柔和阴影，关闭则使用直角原版外观。
+modernui.center.tooltip.centerTitle.tooltip=将物品提示框第一行名称居中显示。
+modernui.center.tooltip.titleBreak.tooltip=在提示框标题与下方说明之间添加一条水平分隔线。
+modernui.center.tooltip.exactPositioning.tooltip=将提示框按真实像素精确对齐，移动更平滑；方向键滚屏需开启此项。
+modernui.center.tooltip.backgroundOpacity.tooltip=调整提示框背景填充的不透明度。
+modernui.center.tooltip.borderStyle.tooltip=点击展开调整圆角、边框宽度、阴影、动态颜色、流光周期及四角渐变取色器。
+modernui.center.tooltip.borderWidth.tooltip=圆角提示框的边框线条宽度。
+modernui.center.tooltip.cornerRadius.tooltip=圆角提示框的圆角弧度半径。
+modernui.center.tooltip.shadowRadius.tooltip=圆角提示框外围柔和阴影的扩散半径。
+modernui.center.tooltip.shadowOpacity.tooltip=圆角提示框外围阴影的不透明度。
+modernui.center.text.baseFontSize.tooltip=游戏文本的基础字号（以 GUI 缩放像素计，原版为 8）。
+modernui.center.text.baselineShift.tooltip=游戏文本的垂直基线偏移（以 GUI 缩放像素计，原版为 7）。
+modernui.center.text.shadowOffset.tooltip=游戏文本阴影的偏移距离（以 GUI 缩放像素计）。
+modernui.center.text.cacheLifespan.tooltip=文本排版缓存的自动回收时间（秒）。

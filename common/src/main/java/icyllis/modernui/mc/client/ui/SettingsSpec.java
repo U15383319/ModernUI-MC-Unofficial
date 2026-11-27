@@ -82,11 +82,13 @@ public final class SettingsSpec {
 
     public static final class BoolItem extends Item {
 
+        public final boolean defaultValue;
         public final BooleanSupplier getter;
         public final Consumer<Boolean> setter;
 
-        BoolItem(String key, BooleanSupplier getter, Consumer<Boolean> setter) {
+        BoolItem(String key, boolean defaultValue, BooleanSupplier getter, Consumer<Boolean> setter) {
             super(key);
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
         }
@@ -95,14 +97,17 @@ public final class SettingsSpec {
     public static final class IntItem extends Item {
 
         public final int min, max, step;
+        public final int defaultValue;
         public final Supplier<Integer> getter;
         public final Consumer<Integer> setter;
 
-        IntItem(String key, int min, int max, int step, Supplier<Integer> getter, Consumer<Integer> setter) {
+        IntItem(String key, int min, int max, int step, int defaultValue,
+                Supplier<Integer> getter, Consumer<Integer> setter) {
             super(key);
             this.min = min;
             this.max = max;
             this.step = step;
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
         }
@@ -112,16 +117,18 @@ public final class SettingsSpec {
 
         public final double min, max, step;
         public final int decimals;
+        public final double defaultValue;
         public final DoubleSupplier getter;
         public final DoubleConsumer setter;
 
-        DoubleItem(String key, double min, double max, double step, int decimals,
+        DoubleItem(String key, double min, double max, double step, int decimals, double defaultValue,
                    DoubleSupplier getter, DoubleConsumer setter) {
             super(key);
             this.min = min;
             this.max = max;
             this.step = step;
             this.decimals = decimals;
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
         }
@@ -129,11 +136,13 @@ public final class SettingsSpec {
 
     public static final class StringItem extends Item {
 
+        public final String defaultValue;
         public final Supplier<String> getter;
         public final Consumer<String> setter;
 
-        StringItem(String key, Supplier<String> getter, Consumer<String> setter) {
+        StringItem(String key, String defaultValue, Supplier<String> getter, Consumer<String> setter) {
             super(key);
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
         }
@@ -148,12 +157,15 @@ public final class SettingsSpec {
          * Whether the strings are colors (#RRGGBB or #AARRGGBB).
          */
         public final boolean colors;
+        public final String[] defaultValue;
         public final Supplier<String[]> getter;
         public final Consumer<String[]> setter;
 
-        StringListItem(String key, boolean colors, Supplier<String[]> getter, Consumer<String[]> setter) {
+        StringListItem(String key, boolean colors, String[] defaultValue,
+                       Supplier<String[]> getter, Consumer<String[]> setter) {
             super(key);
             this.colors = colors;
+            this.defaultValue = defaultValue.clone();
             this.getter = getter;
             this.setter = setter;
         }
@@ -162,13 +174,16 @@ public final class SettingsSpec {
     public static final class EnumItem<E extends Enum<E>> extends Item {
 
         public final E[] values;
+        public final E defaultValue;
         public final Supplier<E> getter;
         public final Consumer<E> setter;
         public final Function<E, String> namer;
 
-        EnumItem(String key, E[] values, Supplier<E> getter, Consumer<E> setter, Function<E, String> namer) {
+        EnumItem(String key, E[] values, E defaultValue,
+                 Supplier<E> getter, Consumer<E> setter, Function<E, String> namer) {
             super(key);
             this.values = values;
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
             this.namer = namer;
@@ -184,6 +199,11 @@ public final class SettingsSpec {
             super("modernui.center.tab.music");
         }
     }
+
+    private static final ModernUIConfig.Screen DEF_SCREEN = new ModernUIConfig.Screen();
+    private static final ModernUIConfig.Tooltip DEF_TOOLTIP = new ModernUIConfig.Tooltip();
+    private static final ModernUIConfig.Text DEF_TEXT = new ModernUIConfig.Text();
+    private static final ModernUIConfig.General DEF_GENERAL = new ModernUIConfig.General();
 
     private SettingsSpec() {
     }
@@ -203,112 +223,113 @@ public final class SettingsSpec {
         tabs.add(new Tab("modernui.config.screen")
                 .add(new Category("modernui.center.category.background"))
                 .add(new IntItem("modernui.config.screen.animationDuration", 0, 800, 50,
-                        () -> s.animationDuration, v -> s.animationDuration = v))
+                        DEF_SCREEN.animationDuration, () -> s.animationDuration, v -> s.animationDuration = v))
                 .add(new StringListItem("modernui.config.screen.backgroundColor", true,
-                        () -> s.backgroundColor, v -> s.backgroundColor = v))
+                        DEF_SCREEN.backgroundColor, () -> s.backgroundColor, v -> s.backgroundColor = v))
                 .add(new BoolItem("modernui.config.screen.blurEffect",
-                        () -> s.blurEffect, v -> s.blurEffect = v))
+                        DEF_SCREEN.blurEffect, () -> s.blurEffect, v -> s.blurEffect = v))
                 .add(new BoolItem("modernui.config.screen.blurWithBackground",
-                        () -> s.blurWithBackground, v -> s.blurWithBackground = v))
+                        DEF_SCREEN.blurWithBackground, () -> s.blurWithBackground, v -> s.blurWithBackground = v))
                 .add(new IntItem("modernui.config.screen.blurRadius", 2, 18, 1,
-                        () -> s.blurRadius, v -> s.blurRadius = v))
+                        DEF_SCREEN.blurRadius, () -> s.blurRadius, v -> s.blurRadius = v))
                 .add(new StringListItem("modernui.config.screen.blurBlacklist", false,
-                        () -> s.blurBlacklist, v -> s.blurBlacklist = v))
+                        DEF_SCREEN.blurBlacklist, () -> s.blurBlacklist, v -> s.blurBlacklist = v))
                 .add(new Category("modernui.center.category.window"))
                 .add(new EnumItem<>("modernui.config.screen.windowMode", WindowModeHandler.getSupportedModes(),
-                        () -> s.windowMode, v -> s.windowMode = v, WindowModeHandler.WindowMode::getDisplayName))
+                        DEF_SCREEN.windowMode, () -> s.windowMode, v -> s.windowMode = v,
+                        WindowModeHandler.WindowMode::getDisplayName))
                 .add(new IntItem("modernui.config.screen.framerateInactive", 0, 255, 5,
-                        () -> s.framerateInactive, v -> s.framerateInactive = v))
+                        DEF_SCREEN.framerateInactive, () -> s.framerateInactive, v -> s.framerateInactive = v))
                 .add(new IntItem("modernui.config.screen.framerateMinimized", 0, 255, 5,
-                        () -> s.framerateMinimized, v -> s.framerateMinimized = v))
+                        DEF_SCREEN.framerateMinimized, () -> s.framerateMinimized, v -> s.framerateMinimized = v))
                 .add(new DoubleItem("modernui.config.screen.masterVolumeInactive", 0, 1, 0.05, 2,
-                        () -> s.masterVolumeInactive, v -> s.masterVolumeInactive = v))
+                        DEF_SCREEN.masterVolumeInactive, () -> s.masterVolumeInactive, v -> s.masterVolumeInactive = v))
                 .add(new DoubleItem("modernui.config.screen.masterVolumeMinimized", 0, 1, 0.05, 2,
-                        () -> s.masterVolumeMinimized, v -> s.masterVolumeMinimized = v))
+                        DEF_SCREEN.masterVolumeMinimized, () -> s.masterVolumeMinimized, v -> s.masterVolumeMinimized = v))
                 .add(new BoolItem("modernui.config.screen.inventoryPause",
-                        () -> s.inventoryPause, v -> s.inventoryPause = v)));
+                        DEF_SCREEN.inventoryPause, () -> s.inventoryPause, v -> s.inventoryPause = v)));
 
         tabs.add(new Tab("modernui.config.tooltip")
                 .add(new Category("modernui.center.category.tooltipStyle"))
                 .add(new BoolItem("modernui.config.tooltip.enable",
-                        () -> t.enable, v -> t.enable = v))
+                        DEF_TOOLTIP.enable, () -> t.enable, v -> t.enable = v))
                 .add(new BoolItem("modernui.config.tooltip.roundedShape",
-                        () -> t.roundedShape, v -> t.roundedShape = v))
+                        DEF_TOOLTIP.roundedShape, () -> t.roundedShape, v -> t.roundedShape = v))
                 .add(new BoolItem("modernui.config.tooltip.centerTitle",
-                        () -> t.centerTitle, v -> t.centerTitle = v))
+                        DEF_TOOLTIP.centerTitle, () -> t.centerTitle, v -> t.centerTitle = v))
                 .add(new BoolItem("modernui.config.tooltip.titleBreak",
-                        () -> t.titleBreak, v -> t.titleBreak = v))
+                        DEF_TOOLTIP.titleBreak, () -> t.titleBreak, v -> t.titleBreak = v))
                 .add(new BoolItem("modernui.config.tooltip.exactPositioning",
-                        () -> t.exactPositioning, v -> t.exactPositioning = v))
+                        DEF_TOOLTIP.exactPositioning, () -> t.exactPositioning, v -> t.exactPositioning = v))
                 .add(new IntItem("modernui.config.tooltip.arrowScrollFactor", 0, 180, 5,
-                        () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v))
+                        DEF_TOOLTIP.arrowScrollFactor, () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v))
                 .add(new Category("modernui.center.category.tooltipColors"))
                 .add(new StringListItem("modernui.config.tooltip.colorFill", true,
-                        () -> t.colorFill, v -> t.colorFill = v))
+                        DEF_TOOLTIP.colorFill, () -> t.colorFill, v -> t.colorFill = v))
                 .add(new StringListItem("modernui.config.tooltip.colorStroke", true,
-                        () -> t.colorStroke, v -> t.colorStroke = v))
+                        DEF_TOOLTIP.colorStroke, () -> t.colorStroke, v -> t.colorStroke = v))
                 .add(new BoolItem("modernui.config.tooltip.adaptiveColors",
-                        () -> t.adaptiveColors, v -> t.adaptiveColors = v))
+                        DEF_TOOLTIP.adaptiveColors, () -> t.adaptiveColors, v -> t.adaptiveColors = v))
                 .add(new IntItem("modernui.config.tooltip.borderCycleTime", 0, 5000, 100,
-                        () -> t.borderCycleTime, v -> t.borderCycleTime = v))
+                        DEF_TOOLTIP.borderCycleTime, () -> t.borderCycleTime, v -> t.borderCycleTime = v))
                 .add(new Category("modernui.center.category.tooltipShape"))
                 .add(new DoubleItem("modernui.config.tooltip.borderWidth", 0.5, 2.5, 0.05, 2,
-                        () -> t.borderWidth, v -> t.borderWidth = v))
+                        DEF_TOOLTIP.borderWidth, () -> t.borderWidth, v -> t.borderWidth = v))
                 .add(new DoubleItem("modernui.config.tooltip.cornerRadius", 0, 8, 0.5, 1,
-                        () -> t.cornerRadius, v -> t.cornerRadius = v))
+                        DEF_TOOLTIP.cornerRadius, () -> t.cornerRadius, v -> t.cornerRadius = v))
                 .add(new DoubleItem("modernui.config.tooltip.shadowRadius", 0, 32, 1, 0,
-                        () -> t.shadowRadius, v -> t.shadowRadius = v))
+                        DEF_TOOLTIP.shadowRadius, () -> t.shadowRadius, v -> t.shadowRadius = v))
                 .add(new DoubleItem("modernui.config.tooltip.shadowOpacity", 0, 1, 0.05, 2,
-                        () -> t.shadowOpacity, v -> t.shadowOpacity = v)));
+                        DEF_TOOLTIP.shadowOpacity, () -> t.shadowOpacity, v -> t.shadowOpacity = v)));
 
         tabs.add(new Tab("modernui.config.text")
                 .add(new Category("modernui.center.category.font"))
                 .add(new BoolItem("modernui.config.text.enable",
-                        () -> x.enable, v -> x.enable = v))
+                        DEF_TEXT.enable, () -> x.enable, v -> x.enable = v))
                 .add(new StringItem("modernui.config.text.firstFontFamily",
-                        () -> x.firstFontFamily, v -> x.firstFontFamily = v))
+                        DEF_TEXT.firstFontFamily, () -> x.firstFontFamily, v -> x.firstFontFamily = v))
                 .add(new StringListItem("modernui.config.text.fallbackFontFamilyList", false,
-                        () -> x.fallbackFontFamilyList, v -> x.fallbackFontFamilyList = v))
+                        DEF_TEXT.fallbackFontFamilyList, () -> x.fallbackFontFamilyList, v -> x.fallbackFontFamilyList = v))
                 .add(new StringListItem("modernui.config.text.fontRegistrationList", false,
-                        () -> x.fontRegistrationList, v -> x.fontRegistrationList = v))
+                        DEF_TEXT.fontRegistrationList, () -> x.fontRegistrationList, v -> x.fontRegistrationList = v))
                 .add(new BoolItem("modernui.config.text.colorEmoji",
-                        () -> x.colorEmoji, v -> x.colorEmoji = v))
+                        DEF_TEXT.colorEmoji, () -> x.colorEmoji, v -> x.colorEmoji = v))
                 .add(new BoolItem("modernui.config.text.antiAliasing",
-                        () -> x.antiAliasing, v -> x.antiAliasing = v))
+                        DEF_TEXT.antiAliasing, () -> x.antiAliasing, v -> x.antiAliasing = v))
                 .add(new BoolItem("modernui.config.text.autoHinting",
-                        () -> x.autoHinting, v -> x.autoHinting = v))
+                        DEF_TEXT.autoHinting, () -> x.autoHinting, v -> x.autoHinting = v))
                 .add(new Category("modernui.center.category.textLayout"))
                 .add(new DoubleItem("modernui.config.text.baseFontSize", 6.5, 9.5, 0.5, 1,
-                        () -> x.baseFontSize, v -> x.baseFontSize = v))
+                        DEF_TEXT.baseFontSize, () -> x.baseFontSize, v -> x.baseFontSize = v))
                 .add(new DoubleItem("modernui.config.text.baselineShift", 4, 10, 0.5, 1,
-                        () -> x.baselineShift, v -> x.baselineShift = v))
+                        DEF_TEXT.baselineShift, () -> x.baselineShift, v -> x.baselineShift = v))
                 .add(new DoubleItem("modernui.config.text.shadowOffset", 0.2, 2, 0.1, 1,
-                        () -> x.shadowOffset, v -> x.shadowOffset = v))
+                        DEF_TEXT.shadowOffset, () -> x.shadowOffset, v -> x.shadowOffset = v))
                 .add(new IntItem("modernui.config.text.cacheLifespan", 2, 15, 1,
-                        () -> x.cacheLifespan, v -> x.cacheLifespan = v)));
+                        DEF_TEXT.cacheLifespan, () -> x.cacheLifespan, v -> x.cacheLifespan = v)));
 
         tabs.add(new Tab("modernui.config.general")
                 .add(new Category("modernui.center.category.extension"))
                 .add(new BoolItem("modernui.config.general.ding",
-                        () -> g.ding, v -> g.ding = v))
+                        DEF_GENERAL.ding, () -> g.ding, v -> g.ding = v))
                 .add(new StringItem("modernui.config.general.dingSound",
-                        () -> g.dingSound, v -> g.dingSound = v))
+                        DEF_GENERAL.dingSound, () -> g.dingSound, v -> g.dingSound = v))
                 .add(new DoubleItem("modernui.config.general.dingVolume", 0, 1, 0.05, 2,
-                        () -> g.dingVolume, v -> g.dingVolume = v))
+                        DEF_GENERAL.dingVolume, () -> g.dingVolume, v -> g.dingVolume = v))
                 .add(new BoolItem("modernui.config.general.zoom",
-                        () -> g.zoom, v -> g.zoom = v))
+                        DEF_GENERAL.zoom, () -> g.zoom, v -> g.zoom = v))
                 .add(new BoolItem("modernui.config.general.smoothScrolling",
-                        () -> g.smoothScrolling, v -> g.smoothScrolling = v))
+                        DEF_GENERAL.smoothScrolling, () -> g.smoothScrolling, v -> g.smoothScrolling = v))
                 .add(new BoolItem("modernui.config.general.textFieldUndo",
-                        () -> g.textFieldUndo, v -> g.textFieldUndo = v))
+                        DEF_GENERAL.textFieldUndo, () -> g.textFieldUndo, v -> g.textFieldUndo = v))
                 .add(new BoolItem("modernui.config.general.guiScaleSlider",
-                        () -> g.guiScaleSlider, v -> g.guiScaleSlider = v))
+                        DEF_GENERAL.guiScaleSlider, () -> g.guiScaleSlider, v -> g.guiScaleSlider = v))
                 .add(new BoolItem("modernui.config.general.emojiShortcodes",
-                        () -> g.emojiShortcodes, v -> g.emojiShortcodes = v)));
+                        DEF_GENERAL.emojiShortcodes, () -> g.emojiShortcodes, v -> g.emojiShortcodes = v)));
         if (ModernUI.sFrameworkSettingsFactory != null) {
             // the framework is available (Cleanroom)
             tabs.get(tabs.size() - 1).add(new BoolItem("modernui.config.general.nativeSettings",
-                    () -> g.nativeSettings, v -> g.nativeSettings = v));
+                    DEF_GENERAL.nativeSettings, () -> g.nativeSettings, v -> g.nativeSettings = v));
         }
 
         tabs.add(new Tab("modernui.center.tab.music")

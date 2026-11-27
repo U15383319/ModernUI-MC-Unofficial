@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -123,6 +124,13 @@ public class CenterScreen extends GuiScreen {
     private EnumOption<?> mPopup;
     private final Animation mPopupAnim = new Animation(0, 150);
 
+    // right-click context menu ("Reset to Default")
+    @Nullable
+    private Option mContextOption;
+    private int mContextX;
+    private int mContextY;
+    private final Animation mContextAnim = new Animation(0, 150);
+
     public CenterScreen(@Nullable GuiScreen parent) {
         mParent = parent;
         mScroller = new ScrollController((controller, amount) -> mScrollY = amount);
@@ -149,28 +157,28 @@ public class CenterScreen extends GuiScreen {
         }
         if (item instanceof SettingsSpec.BoolItem) {
             SettingsSpec.BoolItem b = (SettingsSpec.BoolItem) item;
-            return new BooleanOption(b.key, b.getter, b.setter);
+            return new BooleanOption(b.key, b.defaultValue, b.getter, b.setter);
         }
         if (item instanceof SettingsSpec.IntItem) {
             SettingsSpec.IntItem i = (SettingsSpec.IntItem) item;
-            return new IntOption(i.key, i.min, i.max, i.step, i.getter, i.setter);
+            return new IntOption(i.key, i.min, i.max, i.step, i.defaultValue, i.getter, i.setter);
         }
         if (item instanceof SettingsSpec.DoubleItem) {
             SettingsSpec.DoubleItem d = (SettingsSpec.DoubleItem) item;
-            return new DoubleOption(d.key, d.min, d.max, d.step, d.decimals, d.getter, d.setter);
+            return new DoubleOption(d.key, d.min, d.max, d.step, d.decimals, d.defaultValue, d.getter, d.setter);
         }
         if (item instanceof SettingsSpec.StringItem) {
             SettingsSpec.StringItem str = (SettingsSpec.StringItem) item;
-            return new StringOption(str.key, str.getter, str.setter);
+            return new StringOption(str.key, str.defaultValue, str.getter, str.setter);
         }
         if (item instanceof SettingsSpec.StringListItem) {
             SettingsSpec.StringListItem l = (SettingsSpec.StringListItem) item;
-            return l.colors ? new ColorListOption(l.key, l.getter, l.setter)
-                    : new StringListOption(l.key, l.getter, l.setter);
+            return l.colors ? new ColorListOption(l.key, l.defaultValue, l.getter, l.setter)
+                    : new StringListOption(l.key, l.defaultValue, l.getter, l.setter);
         }
         if (item instanceof SettingsSpec.EnumItem) {
             SettingsSpec.EnumItem e = (SettingsSpec.EnumItem) item;
-            return new EnumOption(e.key, e.values, e.getter, e.setter, e.namer);
+            return new EnumOption(e.key, e.values, e.defaultValue, e.getter, e.setter, e.namer);
         }
         if (item instanceof SettingsSpec.MusicItem) {
             return new MusicOption();
@@ -262,6 +270,7 @@ public class CenterScreen extends GuiScreen {
             return;
         }
         mPopup = null;
+        mContextOption = null;
         commitFocused();
         mSelectedTab = index;
         mContentAnim.set(0);
@@ -402,6 +411,10 @@ public class CenterScreen extends GuiScreen {
             mPopup.drawPopup(mouseX, mouseY, mPopupAnim.get());
             hoveredOption = null;
         }
+        if (mContextOption != null) {
+            drawContextMenu(mouseX, mouseY, mContextAnim.get());
+            hoveredOption = null;
+        }
 
         // tooltip
         if (hoveredOption != mHovered) {
@@ -451,6 +464,7 @@ public class CenterScreen extends GuiScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             mPopup = null;
+            mContextOption = null;
             mScroller.setMaxScroll(Math.max(0, mContentHeight - (mContentBottom - mContentTop)));
             mScroller.scrollBy(Math.round(-wheel / 120.0f * 32));
         }
@@ -458,10 +472,48 @@ public class CenterScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        if (mContextOption != null) {
+            Option target = mContextOption;
+            boolean inside = isInsideContextMenu(mouseX, mouseY);
+            mContextOption = null;
+            if (mouseButton == 0 && inside && !target.isDefault()) {
+                playClickSound();
+                commitFocused();
+                target.resetToDefault();
+                onValueChanged();
+                return;
+            }
+            if (mouseButton != 1) {
+                return;
+            }
+        }
         if (mPopup != null) {
             EnumOption<?> popup = mPopup;
             mPopup = null;
-            popup.popupClicked(mouseX, mouseY);
+            if (mouseButton == 0) {
+                popup.popupClicked(mouseX, mouseY);
+            }
+            return;
+        }
+        if (mouseButton == 1) {
+            if (mouseY >= mContentTop && mouseY < mContentBottom &&
+                    mouseX >= mContentLeft - 4 && mouseX < mContentRight + 4) {
+                for (Option option : mTabs.get(mSelectedTab).options) {
+                    int y = Math.round(mContentTop + option.top - mScrollY);
+                    if (mouseY >= y && mouseY < y + option.getHeight()) {
+                        if (option.canReset()) {
+                            playClickSound();
+                            commitFocused();
+                            mContextOption = option;
+                            mContextX = mouseX;
+                            mContextY = mouseY;
+                            mContextAnim.set(0);
+                            mContextAnim.animateTo(1);
+                        }
+                        break;
+                    }
+                }
+            }
             return;
         }
         if (mouseButton != 0) {
@@ -532,6 +584,12 @@ public class CenterScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (mContextOption != null) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                mContextOption = null;
+            }
+            return;
+        }
         if (mPopup != null) {
             if (keyCode == Keyboard.KEY_ESCAPE) {
                 mPopup = null;
@@ -588,6 +646,40 @@ public class CenterScreen extends GuiScreen {
     private void playClickSound() {
         mc.getSoundHandler().playSound(net.minecraft.client.audio.PositionedSoundRecord.getMasterRecord(
                 net.minecraft.init.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private int[] computeContextMenuBounds() {
+        String text = I18n.format("gui.modernui.resetToDefault");
+        int w = Math.max(76, fontRenderer.getStringWidth(text) + 14);
+        int h = 18;
+        int x = Math.max(4, Math.min(mContextX, width - w - 4));
+        int y = Math.max(4, Math.min(mContextY, height - h - 4));
+        return new int[]{x, y, x + w, y + h};
+    }
+
+    private boolean isInsideContextMenu(int mouseX, int mouseY) {
+        int[] b = computeContextMenuBounds();
+        return mouseX >= b[0] && mouseX < b[2] && mouseY >= b[1] && mouseY < b[3];
+    }
+
+    private void drawContextMenu(int mouseX, int mouseY, float alpha) {
+        if (mContextOption == null) {
+            return;
+        }
+        int[] b = computeContextMenuBounds();
+        boolean enabled = !mContextOption.isDefault();
+        boolean hovered = enabled && mouseX >= b[0] && mouseX < b[2] && mouseY >= b[1] && mouseY < b[3];
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, 0, 200);
+        ShapeRenderer.roundRect(b[0], b[1], b[2], b[3], 4, ShapeRenderer.alpha(0xFF303134, alpha));
+        ShapeRenderer.roundRectStroke(b[0], b[1], b[2], b[3], 4, 0.75f, ShapeRenderer.alpha(0x40FFFFFF, alpha));
+        if (hovered) {
+            ShapeRenderer.roundRect(b[0] + 2, b[1] + 2, b[2] - 2, b[3] - 2, 2, ShapeRenderer.alpha(0x30FFFFFF, alpha));
+        }
+        String text = I18n.format("gui.modernui.resetToDefault");
+        int color = !enabled ? 0xFF707070 : hovered ? TAB_SELECTED : LABEL_COLOR;
+        fontRenderer.drawString(text, b[0] + 7, b[1] + 5, ShapeRenderer.alpha(color, Math.max(alpha, 0.02f)), false);
+        GlStateManager.popMatrix();
     }
 
     private void drawLabel(String text, int x, int y, int h, float alpha) {
@@ -671,6 +763,17 @@ public class CenterScreen extends GuiScreen {
         void commit() {
         }
 
+        boolean canReset() {
+            return false;
+        }
+
+        boolean isDefault() {
+            return true;
+        }
+
+        void resetToDefault() {
+        }
+
         void drawRowHover(int x, int y, int w, boolean hovered, Animation anim, float alpha) {
             anim.animateTo(hovered ? 1 : 0);
             float hover = anim.get();
@@ -707,16 +810,33 @@ public class CenterScreen extends GuiScreen {
 
     private final class BooleanOption extends Option {
 
+        final boolean defaultValue;
         final BooleanSupplier getter;
         final Consumer<Boolean> setter;
         final Animation checked;
         final Animation hover = new Animation(0, 250);
 
-        BooleanOption(String key, BooleanSupplier getter, Consumer<Boolean> setter) {
+        BooleanOption(String key, boolean defaultValue, BooleanSupplier getter, Consumer<Boolean> setter) {
             super(key);
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
             checked = new Animation(getter.getAsBoolean() ? 1 : 0, 150);
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            return getter.getAsBoolean() == defaultValue;
+        }
+
+        @Override
+        void resetToDefault() {
+            setter.accept(defaultValue);
         }
 
         @Override
@@ -859,13 +979,35 @@ public class CenterScreen extends GuiScreen {
 
     private final class StringOption extends InputOption {
 
+        final String defaultValue;
         final Supplier<String> getter;
         final Consumer<String> setter;
 
-        StringOption(String key, Supplier<String> getter, Consumer<String> setter) {
+        StringOption(String key, String defaultValue, Supplier<String> getter, Consumer<String> setter) {
             super(key);
+            this.defaultValue = defaultValue != null ? defaultValue : "";
             this.getter = getter;
             this.setter = setter;
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            String cur = getter.get();
+            return Objects.equals(cur != null ? cur : "", defaultValue);
+        }
+
+        @Override
+        void resetToDefault() {
+            setter.accept(defaultValue);
+            if (field != null) {
+                field.setText(getValueText());
+                field.setCursorPositionZero();
+            }
         }
 
         @Override
@@ -886,13 +1028,34 @@ public class CenterScreen extends GuiScreen {
 
     private class StringListOption extends InputOption {
 
+        final String[] defaultValue;
         final Supplier<String[]> getter;
         final Consumer<String[]> setter;
 
-        StringListOption(String key, Supplier<String[]> getter, Consumer<String[]> setter) {
+        StringListOption(String key, String[] defaultValue, Supplier<String[]> getter, Consumer<String[]> setter) {
             super(key);
+            this.defaultValue = defaultValue.clone();
             this.getter = getter;
             this.setter = setter;
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            return Arrays.equals(getter.get(), defaultValue);
+        }
+
+        @Override
+        void resetToDefault() {
+            setter.accept(defaultValue.clone());
+            if (field != null) {
+                field.setText(getValueText());
+                field.setCursorPositionZero();
+            }
         }
 
         @Override
@@ -920,8 +1083,8 @@ public class CenterScreen extends GuiScreen {
 
     private final class ColorListOption extends StringListOption {
 
-        ColorListOption(String key, Supplier<String[]> getter, Consumer<String[]> setter) {
-            super(key, getter, setter);
+        ColorListOption(String key, String[] defaultValue, Supplier<String[]> getter, Consumer<String[]> setter) {
+            super(key, defaultValue, getter, setter);
         }
 
         @Override
@@ -1081,13 +1244,36 @@ public class CenterScreen extends GuiScreen {
 
     private final class IntOption extends NumberOption {
 
+        final int defaultValue;
         final Supplier<Integer> getter;
         final Consumer<Integer> setter;
 
-        IntOption(String key, int min, int max, int step, Supplier<Integer> getter, Consumer<Integer> setter) {
+        IntOption(String key, int min, int max, int step, int defaultValue,
+                  Supplier<Integer> getter, Consumer<Integer> setter) {
             super(key, min, max, step);
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            return getter.get() == defaultValue;
+        }
+
+        @Override
+        void resetToDefault() {
+            dragValue = Double.NaN;
+            setter.accept(defaultValue);
+            if (field != null) {
+                field.setText(getValueText());
+                field.setCursorPositionZero();
+            }
         }
 
         @Override
@@ -1108,16 +1294,38 @@ public class CenterScreen extends GuiScreen {
 
     private final class DoubleOption extends NumberOption {
 
+        final double defaultValue;
         final DoubleSupplier getter;
         final DoubleConsumer setter;
         final int decimals;
 
-        DoubleOption(String key, double min, double max, double step, int decimals,
+        DoubleOption(String key, double min, double max, double step, int decimals, double defaultValue,
                      DoubleSupplier getter, DoubleConsumer setter) {
             super(key, min, max, step);
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
             this.decimals = decimals;
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            return Math.abs(getter.getAsDouble() - defaultValue) < 1e-6;
+        }
+
+        @Override
+        void resetToDefault() {
+            dragValue = Double.NaN;
+            setter.accept(defaultValue);
+            if (field != null) {
+                field.setText(getValueText());
+                field.setCursorPositionZero();
+            }
         }
 
         @Override
@@ -1197,6 +1405,7 @@ public class CenterScreen extends GuiScreen {
         static final int ITEM_HEIGHT = 14;
 
         final E[] values;
+        final E defaultValue;
         final Supplier<E> getter;
         final Consumer<E> setter;
         final Function<E, String> namer;
@@ -1206,12 +1415,29 @@ public class CenterScreen extends GuiScreen {
         float boxRight;
         float boxBottom;
 
-        EnumOption(String key, E[] values, Supplier<E> getter, Consumer<E> setter, Function<E, String> namer) {
+        EnumOption(String key, E[] values, E defaultValue,
+                   Supplier<E> getter, Consumer<E> setter, Function<E, String> namer) {
             super(key);
             this.values = values;
+            this.defaultValue = defaultValue;
             this.getter = getter;
             this.setter = setter;
             this.namer = namer;
+        }
+
+        @Override
+        boolean canReset() {
+            return true;
+        }
+
+        @Override
+        boolean isDefault() {
+            return Objects.equals(getter.get(), defaultValue);
+        }
+
+        @Override
+        void resetToDefault() {
+            setter.accept(defaultValue);
         }
 
         @Override
