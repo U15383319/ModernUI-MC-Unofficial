@@ -301,12 +301,20 @@ public final class SettingsSpec {
                 .add(new BoolItem("modernui.config.text.autoHinting",
                         DEF_TEXT.autoHinting, () -> x.autoHinting, v -> x.autoHinting = v))
                 .add(new Category("modernui.center.category.textLayout"))
+                .add(new EnumItem<>("modernui.config.text.defaultFontBehavior",
+                        ModernUIConfig.DefaultFontBehavior.values(),
+                        DEF_TEXT.defaultFontBehavior, () -> x.defaultFontBehavior, v -> x.defaultFontBehavior = v,
+                        Enum::name))
+                .add(new StringListItem("modernui.config.text.defaultFontRuleSet", false,
+                        DEF_TEXT.defaultFontRuleSet, () -> x.defaultFontRuleSet, v -> x.defaultFontRuleSet = v))
                 .add(new DoubleItem("modernui.config.text.baseFontSize", 6.5, 9.5, 0.5, 1,
                         DEF_TEXT.baseFontSize, () -> x.baseFontSize, v -> x.baseFontSize = v))
                 .add(new DoubleItem("modernui.config.text.baselineShift", 4, 10, 0.5, 1,
                         DEF_TEXT.baselineShift, () -> x.baselineShift, v -> x.baselineShift = v))
                 .add(new DoubleItem("modernui.config.text.shadowOffset", 0.2, 2, 0.1, 1,
                         DEF_TEXT.shadowOffset, () -> x.shadowOffset, v -> x.shadowOffset = v))
+                .add(new DoubleItem("modernui.config.text.bitmapOffset", -2.0, 2.0, 0.1, 1,
+                        DEF_TEXT.bitmapOffset, () -> x.bitmapOffset, v -> x.bitmapOffset = v))
                 .add(new IntItem("modernui.config.text.cacheLifespan", 2, 15, 1,
                         DEF_TEXT.cacheLifespan, () -> x.cacheLifespan, v -> x.cacheLifespan = v)));
 

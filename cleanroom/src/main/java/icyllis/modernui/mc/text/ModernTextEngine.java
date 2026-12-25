@@ -72,11 +72,11 @@ public final class ModernTextEngine implements TextEngineBackend,
     public static final Marker MARKER = MarkerManager.getMarker("TextLayout");
 
     // Default font behavior (matching upstream TextLayoutEngine)
-    public static final int DEFAULT_FONT_BEHAVIOR_IGNORE_ALL = 0;
-    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_ASCII = 0x1;
-    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_OTHER = 0x2;
-    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_ALL =
-            DEFAULT_FONT_BEHAVIOR_KEEP_ASCII | DEFAULT_FONT_BEHAVIOR_KEEP_OTHER;
+    public static final int DEFAULT_FONT_BEHAVIOR_IGNORE_ALL = VanillaBitmapFont.BEHAVIOR_IGNORE_ALL;
+    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_ASCII = VanillaBitmapFont.BEHAVIOR_KEEP_ASCII;
+    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_OTHER = VanillaBitmapFont.BEHAVIOR_KEEP_OTHER;
+    public static final int DEFAULT_FONT_BEHAVIOR_KEEP_ALL = VanillaBitmapFont.BEHAVIOR_KEEP_ALL;
+    public static final int DEFAULT_FONT_BEHAVIOR_ONLY_INCLUDE = VanillaBitmapFont.BEHAVIOR_ONLY_INCLUDE;
 
     // Render modes
     public static final int MODE_NORMAL = 0;
@@ -186,6 +186,11 @@ public final class ModernTextEngine implements TextEngineBackend,
         markDirty();
     }
 
+    public synchronized void updateBitmapRuleSet(@Nullable String[] rules) {
+        mBitmapFont.setRuleSet(rules);
+        mCacheDirty = true;
+    }
+
     @Override
     public synchronized void onRenderTick() {
         int level = computeResLevel();
@@ -237,6 +242,7 @@ public final class ModernTextEngine implements TextEngineBackend,
             FontCollection.registerFonts(TextLayoutEngine.getFontSources(TextLayoutEngine.sFontRegistrationList));
             mFontCollection = FontCollection.create(families);
             mBitmapFont.reload();
+            mBitmapFont.setRuleSet(TextLayoutEngine.sDefaultFontRuleSet);
             mFontsDirty = false;
         }
         mResLevel = resLevel;

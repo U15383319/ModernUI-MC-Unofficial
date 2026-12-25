@@ -24,9 +24,12 @@ import icyllis.modernui.core.Handler;
 import icyllis.modernui.graphics.Paint;
 import icyllis.modernui.graphics.text.LineBreakConfig;
 import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.ModernUIConfig;
 import icyllis.modernui.mc.UIManager;
 import icyllis.modernui.mc.text.ModernFontAtlas;
 import icyllis.modernui.mc.text.ModernTextEngine;
+import icyllis.modernui.mc.text.TextLayoutEngine;
+import icyllis.modernui.mc.text.VanillaBitmapFont;
 import icyllis.modernui.resources.ResourceId;
 import icyllis.modernui.resources.Resources;
 import icyllis.modernui.util.DisplayMetrics;
@@ -173,19 +176,6 @@ public final class ModernUIFrameworkConfig {
         public boolean developerMode = false;
     }
 
-    public enum DefaultFontBehavior {
-        IGNORE_ALL(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_IGNORE_ALL),
-        KEEP_ASCII(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ASCII),
-        KEEP_OTHER(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_OTHER),
-        KEEP_ALL(ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ALL);
-
-        public final int value;
-
-        DefaultFontBehavior(int value) {
-            this.value = value;
-        }
-    }
-
     public enum TextDirectionOption {
         FIRST_STRONG(View.TEXT_DIRECTION_FIRST_STRONG),
         ANY_RTL(View.TEXT_DIRECTION_ANY_RTL),
@@ -257,10 +247,6 @@ public final class ModernUIFrameworkConfig {
         @Config.Comment("Enable bilinear filtering on the A8 direct-mask glyph atlas.")
         public boolean linearSamplingA8Atlas = false;
 
-        @Config.LangKey("modernui.center.text.defaultFontBehavior")
-        @Config.Comment("Controls whether Minecraft resource-pack bitmap fonts (ascii.png / unicode_page_*.png) are kept.")
-        public DefaultFontBehavior defaultFontBehavior = DefaultFontBehavior.IGNORE_ALL;
-
         @Config.LangKey("modernui.center.text.textDirection")
         @Config.Comment("Base bidirectional text direction heuristic.")
         public TextDirectionOption textDirection = TextDirectionOption.FIRST_STRONG;
@@ -272,11 +258,6 @@ public final class ModernUIFrameworkConfig {
         @Config.LangKey("modernui.center.text.lineBreakWordStyle")
         @Config.Comment("Unicode line break word style (phrase breaking for Japanese/Korean).")
         public LineBreakWordStyleOption lineBreakWordStyle = LineBreakWordStyleOption.AUTO;
-
-        @Config.LangKey("modernui.center.text.bitmapOffset")
-        @Config.Comment("Horizontal offset in GUI pixels for resource-pack bitmap glyphs.")
-        @Config.RangeDouble(min = -2.0, max = 2.0)
-        public double bitmapOffset = 0.5;
 
         @Config.LangKey("modernui.center.text.outlineOffset")
         @Config.Comment("Fallback outline offset in GUI pixels when SDF stroke shader is unavailable.")
@@ -385,8 +366,9 @@ public final class ModernUIFrameworkConfig {
 
     public static void applyTextConfig() {
         final TextEngineConfig t = TEXT;
-        int newBehavior = t.defaultFontBehavior != null ? t.defaultFontBehavior.value
-                : ModernTextEngine.DEFAULT_FONT_BEHAVIOR_IGNORE_ALL;
+        final ModernUIConfig.Text commonText = ModernUIConfig.TEXT;
+        int newBehavior = commonText.defaultFontBehavior != null ? commonText.defaultFontBehavior.value
+                : VanillaBitmapFont.BEHAVIOR_IGNORE_ALL;
         int newDir = t.textDirection != null ? t.textDirection.value : View.TEXT_DIRECTION_FIRST_STRONG;
         int newLb = t.lineBreakStyle != null ? t.lineBreakStyle.value : LineBreakConfig.LINE_BREAK_STYLE_NONE;
         int newLw = t.lineBreakWordStyle != null ? t.lineBreakWordStyle.value : LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE;
@@ -406,9 +388,10 @@ public final class ModernUIFrameworkConfig {
         ModernTextEngine.sTextDirection = newDir;
         ModernTextEngine.sLineBreakStyle = newLb;
         ModernTextEngine.sLineBreakWordStyle = newLw;
-        ModernTextEngine.sBitmapOffset = (float) t.bitmapOffset;
+        ModernTextEngine.sBitmapOffset = (float) commonText.bitmapOffset;
         ModernTextEngine.sOutlineOffset = (float) t.outlineOffset;
         ModernFontAtlas.sLinearSamplingA8Atlas = t.linearSamplingA8Atlas;
+        ModernTextEngine.getInstance().updateBitmapRuleSet(TextLayoutEngine.sDefaultFontRuleSet);
 
         if (layoutChanged) {
             ModernTextEngine.getInstance().clearCacheOnly();

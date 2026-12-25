@@ -22,7 +22,10 @@ import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.IrisApiIntegration;
 import icyllis.modernui.mc.client.OptiFineIntegration;
 import icyllis.modernui.mc.client.ui.CenterScreen;
+import icyllis.modernui.mc.text.TextLayoutEngine;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
 import org.apache.logging.log4j.LogManager;
@@ -109,6 +112,10 @@ public final class ModernUI {
      */
     public static void onInit(String loader) {
         ClientEventHandler.init();
+        if (Minecraft.getMinecraft().getResourceManager() instanceof IReloadableResourceManager) {
+            ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
+                    .registerReloadListener(manager -> TextLayoutEngine.INSTANCE.onResourceReload());
+        }
         LOGGER.info(MARKER, "Modern UI (1.12.2 retro port, {}) initialized", loader);
     }
 

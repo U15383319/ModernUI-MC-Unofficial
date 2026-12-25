@@ -77,9 +77,13 @@ public final class TextLayoutEngine {
     public static volatile int sCacheLifespan = 6; // seconds
 
     public static volatile boolean sEmoji = true;
+    public static volatile int sDefaultFontBehavior = VanillaBitmapFont.BEHAVIOR_IGNORE_ALL;
+    public static volatile String[] sDefaultFontRuleSet = new String[0];
+    public static volatile float sBitmapOffset = 0.5f;
 
-    // a pseudo font index for emoji glyphs, the glyph code is emoji id
+    // pseudo font indices: emoji uses emoji id, bitmap uses Unicode code point
     static final int EMOJI_FONT = -2;
+    static final int BITMAP_FONT = -3;
     // in GUI scaled pixels for base font size 8
     private static final float EMOJI_SIZE = 9;
     private static final float EMOJI_SPACING = 1;
@@ -92,6 +96,7 @@ public final class TextLayoutEngine {
 
     private FontCollection mFontCollection;
     private final GlyphManager mGlyphManager = new GlyphManager();
+    private final VanillaBitmapFont mBitmapFont = new VanillaBitmapFont();
     private FontRenderContext mFrc;
 
     // the resolution level, GUI scale, 0 means not initialized
@@ -173,6 +178,26 @@ public final class TextLayoutEngine {
     }
 
     /**
+     * Called when Minecraft resource packs are reloaded.
+     */
+    public synchronized void onResourceReload() {
+        mBitmapFont.reload();
+        mCacheDirty = true;
+        TextEngineBackend backend = sBackend;
+        if (backend != null) {
+            backend.markDirty();
+        }
+    }
+
+    /**
+     * Updates the regex rule set used by {@link VanillaBitmapFont#BEHAVIOR_ONLY_INCLUDE}.
+     */
+    public synchronized void updateBitmapRuleSet(@Nullable String[] rules) {
+        mBitmapFont.setRuleSet(rules);
+        mCacheDirty = true;
+    }
+
+    /**
      * Called at the start of each frame on the render thread.
      */
     public synchronized void onRenderTick() {
@@ -218,6 +243,8 @@ public final class TextLayoutEngine {
             }
             FontCollection.registerFonts(getFontSources(sFontRegistrationList));
             mFontCollection = FontCollection.create(families);
+            mBitmapFont.reload();
+            mBitmapFont.setRuleSet(sDefaultFontRuleSet);
             mFontsDirty = false;
         }
         mResLevel = resLevel;
@@ -448,6 +475,20 @@ public final class TextLayoutEngine {
                 continue;
             }
             int fontIndex = fonts.getFontIndex(cp);
+            if (sDefaultFontBehavior != VanillaBitmapFont.BEHAVIOR_IGNORE_ALL) {
+                boolean ttHas = fonts.getFont(fontIndex, Font.PLAIN, 1f).canDisplay(cp);
+                if (mBitmapFont.shouldUseBitmap(cp, sDefaultFontBehavior, ttHas)) {
+                    if (segFont != -1 && segStart < i) {
+                        segments.add(new int[]{segStart, i, segFont, segStyle});
+                    }
+                    segments.add(new int[]{i, i + count, BITMAP_FONT, cp});
+                    i += count;
+                    segStart = i;
+                    segFont = -1;
+                    segStyle = -1;
+                    continue;
+                }
+            }
             int awtStyle = toAwtStyle(styles[i]);
             if (segFont == -1) {
                 segFont = fontIndex;
@@ -481,6 +522,21 @@ public final class TextLayoutEngine {
                 pen += strike.emojiAdvance;
                 continue;
             }
+            if (fontIndex == BITMAP_FONT) {
+                int cp = seg[3];
+                float advGui = mBitmapFont.getAdvance(cp);
+                if (advGui < 0) {
+                    advGui = 4.0f;
+                }
+                if ((styles[segBegin] & TextLayout.BOLD) != 0) {
+                    advGui += 1.0f;
+                }
+                float advDev = advGui * (sBaseFontSize / DEFAULT_BASE_FONT_SIZE) * strike.res;
+                charAdvances[toOrig[segBegin]] += advDev;
+                glyphs.add(BITMAP_FONT, cp, styles[segBegin], pen, advDev);
+                pen += advDev;
+                continue;
+            }
             final int awtStyle = seg[3];
             Font font = fonts.getFont(fontIndex, awtStyle, strike.fontSize);
             GlyphVector vector = font.layoutGlyphVector(mFrc, plain, segBegin, segEnd, layoutFlags);
@@ -508,6 +564,12 @@ public final class TextLayoutEngine {
                 return GlyphManager.GlyphInfo.EMPTY;
             }
             return mGlyphManager.lookupEmoji(data, glyphCode, strike.emojiSize, strike.emojiOffsetX, strike.emojiOffsetY);
+        }
+        if (fontIndex == BITMAP_FONT) {
+            if (glyphCode == ' ') {
+                return GlyphManager.GlyphInfo.EMPTY;
+            }
+            return mGlyphManager.lookupBitmapGlyph(mBitmapFont, glyphCode);
         }
         if ((glyphCode & 0xFFFF) >= TextLayout.INVISIBLE_GLYPH) {
             return GlyphManager.GlyphInfo.EMPTY;
@@ -646,6 +708,7 @@ public final class TextLayoutEngine {
 
         final float invRes = 1.0f / strike.res;
         final float baseline = y + sBaselineOffset;
+        final float bitmapScale = sBaseFontSize / DEFAULT_BASE_FONT_SIZE;
 
         final boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
         GlStateManager.enableTexture2D();
@@ -663,11 +726,12 @@ public final class TextLayoutEngine {
             final int flags = layout.mFlags[i];
             GlyphManager.GlyphInfo glyph = infos[i];
             final boolean emoji = layout.mFontIndices[i] == EMOJI_FONT;
+            final boolean bitmap = layout.mFontIndices[i] == BITMAP_FONT;
             if (emoji && shadow) {
                 // color emoji have no shadow
                 continue;
             }
-            if (!emoji && (flags & TextLayout.OBFUSCATED) != 0 && glyph.texture != 0) {
+            if (!emoji && !bitmap && (flags & TextLayout.OBFUSCATED) != 0 && glyph.texture != 0) {
                 GlyphManager.GlyphInfo random = randomObfuscatedGlyph(strike, layout.mFontIndices[i], flags);
                 if (random != null && random.texture != 0) {
                     glyph = random;
@@ -697,10 +761,19 @@ public final class TextLayoutEngine {
                 cg = (color >> 8 & 0xFF) / 255.0f;
                 cb = (color & 0xFF) / 255.0f;
             }
-            final float x0 = x + layout.mPositions[i] + glyph.offsetX * invRes;
-            final float y0 = baseline + glyph.offsetY * invRes;
-            final float x1 = x0 + glyph.width * invRes;
-            final float y1 = y0 + glyph.height * invRes;
+            final float x0, y0, x1, y1;
+            if (bitmap) {
+                float scale = (8.0f / Math.max(glyph.height, 1)) * bitmapScale;
+                x0 = x + layout.mPositions[i] + sBitmapOffset;
+                y0 = baseline + glyph.offsetY * bitmapScale;
+                x1 = x0 + glyph.width * scale;
+                y1 = y0 + glyph.height * scale;
+            } else {
+                x0 = x + layout.mPositions[i] + glyph.offsetX * invRes;
+                y0 = baseline + glyph.offsetY * invRes;
+                x1 = x0 + glyph.width * invRes;
+                y1 = y0 + glyph.height * invRes;
+            }
             buffer.pos(x0, y1, 0).tex(glyph.u0, glyph.v1).color(cr, cg, cb, a).endVertex();
             buffer.pos(x1, y1, 0).tex(glyph.u1, glyph.v1).color(cr, cg, cb, a).endVertex();
             buffer.pos(x1, y0, 0).tex(glyph.u1, glyph.v0).color(cr, cg, cb, a).endVertex();

@@ -24,6 +24,7 @@ import icyllis.modernui.mc.client.GuiScaleSlider;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.client.WindowModeHandler;
 import icyllis.modernui.mc.text.TextLayoutEngine;
+import icyllis.modernui.mc.text.VanillaBitmapFont;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraftforge.common.config.Config;
@@ -273,6 +274,20 @@ public final class ModernUIConfig {
         public boolean nativeSettings = false;
     }
 
+    public enum DefaultFontBehavior {
+        IGNORE_ALL(VanillaBitmapFont.BEHAVIOR_IGNORE_ALL),
+        KEEP_ASCII(VanillaBitmapFont.BEHAVIOR_KEEP_ASCII),
+        KEEP_OTHER(VanillaBitmapFont.BEHAVIOR_KEEP_OTHER),
+        KEEP_ALL(VanillaBitmapFont.BEHAVIOR_KEEP_ALL),
+        ONLY_INCLUDE(VanillaBitmapFont.BEHAVIOR_ONLY_INCLUDE);
+
+        public final int value;
+
+        DefaultFontBehavior(int value) {
+            this.value = value;
+        }
+    }
+
     public static final class Text {
 
         @Config.LangKey("modernui.config.text.enable")
@@ -341,6 +356,23 @@ public final class ModernUIConfig {
         @Config.Comment("Set the recycle time of layout cache in seconds, using least recently used algorithm.")
         @Config.RangeInt(min = 2, max = 15)
         public int cacheLifespan = 6;
+
+        @Config.LangKey("modernui.config.text.defaultFontBehavior")
+        @Config.Comment({
+                "Controls whether Minecraft resource-pack bitmap fonts (ascii.png / unicode_page_*.png) are kept.",
+                "ONLY_INCLUDE uses regex rules from defaultFontRuleSet."})
+        public DefaultFontBehavior defaultFontBehavior = DefaultFontBehavior.IGNORE_ALL;
+
+        @Config.LangKey("modernui.config.text.defaultFontRuleSet")
+        @Config.Comment({
+                "Regex rules used when defaultFontBehavior is ONLY_INCLUDE.",
+                "Matches bitmap texture paths (e.g. textures/font/ascii.png, unicode_page_e0) or code points (U+E000)."})
+        public String[] defaultFontRuleSet = {};
+
+        @Config.LangKey("modernui.config.text.bitmapOffset")
+        @Config.Comment("Horizontal offset in GUI pixels for resource-pack bitmap glyphs.")
+        @Config.RangeDouble(min = -2.0, max = 2.0)
+        public double bitmapOffset = 0.5;
     }
 
     /**
@@ -409,10 +441,18 @@ public final class ModernUIConfig {
         TextLayoutEngine.sAntiAliasing = x.antiAliasing;
         TextLayoutEngine.sAutoHinting = x.autoHinting;
         TextLayoutEngine.sCacheLifespan = x.cacheLifespan;
+        int fontBehavior = x.defaultFontBehavior != null
+                ? x.defaultFontBehavior.value
+                : VanillaBitmapFont.BEHAVIOR_IGNORE_ALL;
+        TextLayoutEngine.sDefaultFontBehavior = fontBehavior;
+        TextLayoutEngine.sDefaultFontRuleSet = x.defaultFontRuleSet != null ? x.defaultFontRuleSet.clone() : new String[0];
+        TextLayoutEngine.sBitmapOffset = (float) x.bitmapOffset;
+        TextLayoutEngine.INSTANCE.updateBitmapRuleSet(TextLayoutEngine.sDefaultFontRuleSet);
         // only reload fonts when text config changed
         String signature = x.enable + "|" + x.firstFontFamily + "|" + String.join(",", x.fallbackFontFamilyList) +
                 "|" + String.join(",", x.fontRegistrationList) + "|" + x.colorEmoji + "|" + x.baseFontSize +
-                "|" + x.baselineShift + "|" + x.shadowOffset + "|" + x.antiAliasing + "|" + x.autoHinting;
+                "|" + x.baselineShift + "|" + x.shadowOffset + "|" + x.antiAliasing + "|" + x.autoHinting +
+                "|" + fontBehavior + "|" + String.join(",", TextLayoutEngine.sDefaultFontRuleSet) + "|" + x.bitmapOffset;
         if (!signature.equals(sLastTextSignature)) {
             sLastTextSignature = signature;
             TextLayoutEngine.INSTANCE.markDirty();

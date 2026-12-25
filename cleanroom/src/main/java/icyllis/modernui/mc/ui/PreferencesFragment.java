@@ -758,14 +758,18 @@ public class PreferencesFragment extends Fragment {
         {
             var layoutCat = createCategoryList(content, "modernui.center.category.textLayout");
 
-            var behaviors = ModernUIFrameworkConfig.DefaultFontBehavior.values();
+            var behaviors = ModernUIConfig.DefaultFontBehavior.values();
             new DropDownOption<>(context, "modernui.center.text.defaultFontBehavior",
                     behaviors,
                     Enum::ordinal,
-                    () -> ex.defaultFontBehavior != null ? ex.defaultFontBehavior : DEF_TEXT_EX.defaultFontBehavior,
-                    v -> ex.defaultFontBehavior = v)
-                    .setDefaultValue(DEF_TEXT_EX.defaultFontBehavior)
+                    () -> x.defaultFontBehavior != null ? x.defaultFontBehavior : DEF_TEXT.defaultFontBehavior,
+                    v -> x.defaultFontBehavior = v)
+                    .setDefaultValue(DEF_TEXT.defaultFontBehavior)
                     .setOnChanged(mOnConfigChanged).create(layoutCat);
+
+            layoutCat.addView(new StringListOption(context, "modernui.config.text.defaultFontRuleSet",
+                    () -> x.defaultFontRuleSet, v -> x.defaultFontRuleSet = v, DEF_TEXT.defaultFontRuleSet)
+                    .setOnChanged(mOnConfigChanged).create(null));
 
             var directions = ModernUIFrameworkConfig.TextDirectionOption.values();
             new DropDownOption<>(context, "modernui.center.text.textDirection",
@@ -867,8 +871,8 @@ public class PreferencesFragment extends Fragment {
                     .setOnChanged(mOnConfigChanged).create(renderCat, 4);
 
             new FloatOption(context, "modernui.center.text.bitmapOffset",
-                    () -> ex.bitmapOffset, v -> ex.bitmapOffset = v)
-                    .setRange(-2.0, 2.0, 20).setDefaultValue(DEF_TEXT_EX.bitmapOffset)
+                    () -> x.bitmapOffset, v -> x.bitmapOffset = v)
+                    .setRange(-2.0, 2.0, 20).setDefaultValue(DEF_TEXT.bitmapOffset)
                     .setOnChanged(mOnConfigChanged).create(renderCat, 5);
 
             new FloatOption(context, "modernui.center.text.outlineOffset",

@@ -99,8 +99,12 @@ public final class GlyphManager {
     private final List<Atlas> mAtlases = new ArrayList<>();
     // RGBA atlases for emoji
     private final List<Atlas> mColorAtlases = new ArrayList<>();
+    // Nearest-filtered RGBA atlases for resource-pack bitmap fonts
+    private final List<Atlas> mBitmapAtlases = new ArrayList<>();
     // (size, id) -> emoji
     private final Long2ObjectOpenHashMap<GlyphInfo> mEmojis = new Long2ObjectOpenHashMap<>();
+    // codePoint -> resource-pack bitmap glyph (width/height in source texels, offsetY in GUI px)
+    private final Long2ObjectOpenHashMap<GlyphInfo> mBitmaps = new Long2ObjectOpenHashMap<>();
     // font size -> (font index, style, glyph code) -> glyph
     private final HashMap<Float, Long2ObjectOpenHashMap<GlyphInfo>> mGlyphs = new HashMap<>();
 
@@ -195,7 +199,7 @@ public final class GlyphManager {
         }
         buffer.flip();
 
-        Atlas atlas = allocate(mAtlases, width, height, false);
+        Atlas atlas = allocate(mAtlases, width, height, false, true);
         int x = atlas.cursorX;
         int y = atlas.cursorY;
         atlas.cursorX += width + PADDING;
@@ -230,7 +234,7 @@ public final class GlyphManager {
     }
 
     @Nonnull
-    private static Atlas allocate(List<Atlas> atlases, int width, int height, boolean color) {
+    private static Atlas allocate(List<Atlas> atlases, int width, int height, boolean color, boolean linear) {
         Atlas atlas = atlases.isEmpty() ? null : atlases.get(atlases.size() - 1);
         if (atlas != null) {
             if (atlas.cursorX + width + PADDING > ATLAS_SIZE) {
@@ -243,10 +247,64 @@ public final class GlyphManager {
                 return atlas;
             }
         }
-        atlas = new Atlas(createTexture(color));
+        atlas = new Atlas(createTexture(color, linear));
         atlases.add(atlas);
-        ModernUI.LOGGER.debug(ModernUI.MARKER, "Created {} atlas #{}", color ? "emoji" : "glyph", atlases.size());
+        ModernUI.LOGGER.debug(ModernUI.MARKER, "Created {} atlas #{}", color ? "color" : "glyph", atlases.size());
         return atlas;
+    }
+
+    /**
+     * Uploads and caches a resource-pack bitmap glyph (nearest-filtered).
+     * Returned {@link GlyphInfo#width} and {@link GlyphInfo#height} are in source texels;
+     * {@link GlyphInfo#offsetY} is in GUI pixels relative to the baseline.
+     */
+    @Nonnull
+    public GlyphInfo lookupBitmapGlyph(@Nonnull VanillaBitmapFont bitmapFont, int codePoint) {
+        long key = codePoint & 0xFFFFFFFFL;
+        GlyphInfo glyph = mBitmaps.get(key);
+        if (glyph == null) {
+            try {
+                VanillaBitmapFont.BitmapGlyphData data = bitmapFont.getGlyphData(codePoint);
+                if (data == null || data.width <= 0 || data.height <= 0
+                        || data.width > ATLAS_SIZE / 2 || data.height > ATLAS_SIZE / 2) {
+                    glyph = GlyphInfo.EMPTY;
+                } else {
+                    ByteBuffer buffer = GLAllocation.createDirectByteBuffer(data.width * data.height * 4);
+                    for (int argb : data.argb) {
+                        buffer.put((byte) (argb >> 16))
+                                .put((byte) (argb >> 8))
+                                .put((byte) argb)
+                                .put((byte) (argb >>> 24));
+                    }
+                    buffer.flip();
+
+                    Atlas atlas = allocate(mBitmapAtlases, data.width, data.height, true, false);
+                    int x = atlas.cursorX;
+                    int y = atlas.cursorY;
+                    atlas.cursorX += data.width + PADDING;
+                    atlas.rowHeight = Math.max(atlas.rowHeight, data.height);
+
+                    GlStateManager.bindTexture(atlas.texture);
+                    GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+                    GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+                    GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+                    GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+                    GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, data.width, data.height,
+                            GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+
+                    final float inv = 1.0f / ATLAS_SIZE;
+                    glyph = new GlyphInfo(atlas.texture,
+                            0, Math.round(data.offsetY), data.width, data.height,
+                            x * inv, y * inv, (x + data.width) * inv, (y + data.height) * inv);
+                }
+            } catch (Throwable t) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to upload bitmap glyph U+{}",
+                        Integer.toHexString(codePoint), t);
+                glyph = GlyphInfo.EMPTY;
+            }
+            mBitmaps.put(key, glyph);
+        }
+        return glyph;
     }
 
     /**
@@ -314,7 +372,7 @@ public final class GlyphManager {
         }
         buffer.flip();
 
-        Atlas atlas = allocate(mColorAtlases, width, height, true);
+        Atlas atlas = allocate(mColorAtlases, width, height, true, true);
         int x = atlas.cursorX;
         int y = atlas.cursorY;
         atlas.cursorX += width + PADDING;
@@ -347,11 +405,12 @@ public final class GlyphManager {
         return dst;
     }
 
-    private static int createTexture(boolean color) {
+    private static int createTexture(boolean color, boolean linear) {
         int texture = GlStateManager.generateTexture();
         GlStateManager.bindTexture(texture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        int filter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
@@ -373,7 +432,7 @@ public final class GlyphManager {
     }
 
     public int getAtlasCount() {
-        return mAtlases.size() + mColorAtlases.size();
+        return mAtlases.size() + mColorAtlases.size() + mBitmapAtlases.size();
     }
 
     /**
@@ -386,9 +445,14 @@ public final class GlyphManager {
         for (Atlas atlas : mColorAtlases) {
             GlStateManager.deleteTexture(atlas.texture);
         }
+        for (Atlas atlas : mBitmapAtlases) {
+            GlStateManager.deleteTexture(atlas.texture);
+        }
         mAtlases.clear();
         mColorAtlases.clear();
+        mBitmapAtlases.clear();
         mGlyphs.clear();
         mEmojis.clear();
+        mBitmaps.clear();
     }
 }

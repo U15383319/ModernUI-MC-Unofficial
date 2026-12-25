@@ -18,8 +18,6 @@
 
 package icyllis.modernui.mc.text;
 
-import icyllis.modernui.annotation.NonNull;
-import icyllis.modernui.annotation.Nullable;
 import icyllis.modernui.mc.ModernUI;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -27,20 +25,33 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
-import org.lwjgl.system.MemoryUtil;
 
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Loads Minecraft 1.12.2 resource-pack bitmap fonts ({@code textures/font/ascii.png} and
  * {@code textures/font/unicode_page_XX.png}) so resource-pack pixel fonts and custom PUA icons
- * integrate seamlessly with the Modern Text Engine according to {@code defaultFontBehavior}.
+ * integrate seamlessly with both the Forge and Cleanroom Modern Text Engines according to
+ * {@code defaultFontBehavior} and {@code defaultFontRuleSet}.
  */
 public final class VanillaBitmapFont {
+
+    // Default font behavior modes (matching upstream TextLayoutEngine)
+    public static final int BEHAVIOR_IGNORE_ALL = 0;
+    public static final int BEHAVIOR_KEEP_ASCII = 0x1;
+    public static final int BEHAVIOR_KEEP_OTHER = 0x2;
+    public static final int BEHAVIOR_KEEP_ALL = BEHAVIOR_KEEP_ASCII | BEHAVIOR_KEEP_OTHER;
+    public static final int BEHAVIOR_ONLY_INCLUDE = 4;
 
     /**
      * Exact Minecraft 1.12.2 CP437 table used by {@code textures/font/ascii.png} (16x16 grid).
@@ -72,8 +83,8 @@ public final class VanillaBitmapFont {
         ASCII_CHAR_TO_SLOT.defaultReturnValue(-1);
         for (int i = 0; i < ASCII_CHARS.length(); i++) {
             char c = ASCII_CHARS.charAt(i);
-            if (c != 0) {
-                ASCII_CHAR_TO_SLOT.putIfAbsent(c, i);
+            if (c != 0 && !ASCII_CHAR_TO_SLOT.containsKey((int) c)) {
+                ASCII_CHAR_TO_SLOT.put((int) c, i);
             }
         }
     }
@@ -109,6 +120,16 @@ public final class VanillaBitmapFont {
     private final Int2ObjectOpenHashMap<BufferedImage> mUnicodePages = new Int2ObjectOpenHashMap<>();
     private final Int2ObjectOpenHashMap<BitmapGlyphData> mGlyphCache = new Int2ObjectOpenHashMap<>();
 
+    // Compiled regex rules for BEHAVIOR_ONLY_INCLUDE / fine-grained overrides
+    private volatile Pattern[] mRulePatterns = new Pattern[0];
+    private boolean mAsciiRuleChecked;
+    private boolean mAsciiRuleMatched;
+    private final Int2IntOpenHashMap mPageRuleCache = new Int2IntOpenHashMap();
+
+    public VanillaBitmapFont() {
+        mPageRuleCache.defaultReturnValue(-1);
+    }
+
     public synchronized void reload() {
         mAsciiImage = null;
         mAsciiLoaded = false;
@@ -119,20 +140,107 @@ public final class VanillaBitmapFont {
     }
 
     /**
+     * Compiles regex rules matching bitmap texture paths (e.g. {@code textures/font/ascii.png},
+     * {@code unicode_page_e0}) or code point tags ({@code U+E000}).
+     */
+    public synchronized void setRuleSet(@Nullable String[] rules) {
+        List<Pattern> compiled = new ArrayList<>();
+        if (rules != null) {
+            for (String rule : rules) {
+                if (rule == null) {
+                    continue;
+                }
+                String trimmed = rule.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                try {
+                    compiled.add(Pattern.compile(trimmed));
+                } catch (PatternSyntaxException e) {
+                    ModernUI.LOGGER.warn(ModernUI.MARKER, "Invalid defaultFontRuleSet regex '{}': {}",
+                            trimmed, e.getMessage());
+                }
+            }
+        }
+        mRulePatterns = compiled.toArray(new Pattern[0]);
+        mAsciiRuleChecked = false;
+        mPageRuleCache.clear();
+    }
+
+    private boolean matchesAsciiRule() {
+        if (!mAsciiRuleChecked) {
+            mAsciiRuleChecked = true;
+            mAsciiRuleMatched = matchesAnyRule("minecraft:textures/font/ascii.png")
+                    || matchesAnyRule("textures/font/ascii.png");
+        }
+        return mAsciiRuleMatched;
+    }
+
+    private boolean matchesUnicodePageRule(int page) {
+        int cached = mPageRuleCache.get(page);
+        if (cached != -1) {
+            return cached != 0;
+        }
+        String rel = String.format(Locale.ROOT, "textures/font/unicode_page_%02x.png", page);
+        boolean matched = matchesAnyRule("minecraft:" + rel) || matchesAnyRule(rel);
+        mPageRuleCache.put(page, matched ? 1 : 0);
+        return matched;
+    }
+
+    private boolean matchesCodePointRule(int codePoint) {
+        Pattern[] patterns = mRulePatterns;
+        if (patterns.length == 0) {
+            return false;
+        }
+        String tag = String.format(Locale.ROOT, "U+%04X", codePoint);
+        for (Pattern p : patterns) {
+            if (p.matcher(tag).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesAnyRule(@Nonnull String target) {
+        Pattern[] patterns = mRulePatterns;
+        for (Pattern p : patterns) {
+            if (p.matcher(target).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns whether this bitmap font should handle {@code codePoint} under the given
      * {@code defaultFontBehavior} policy.
      */
     public boolean shouldUseBitmap(int codePoint, int behavior, boolean truetypeHasGlyph) {
-        if (behavior == ModernTextEngine.DEFAULT_FONT_BEHAVIOR_IGNORE_ALL) {
+        if (behavior == BEHAVIOR_IGNORE_ALL) {
             return false;
         }
         boolean isAscii = isAsciiSlot(codePoint);
-        boolean isPua = isPrivateUseArea(codePoint);
+        if (behavior == BEHAVIOR_ONLY_INCLUDE) {
+            if (mRulePatterns.length == 0) {
+                return false;
+            }
+            if (isAscii && (matchesAsciiRule() || matchesCodePointRule(codePoint))) {
+                return true;
+            }
+            if (codePoint >= 0 && codePoint <= 0xFFFF) {
+                int page = codePoint >>> 8;
+                if (matchesUnicodePageRule(page) || matchesCodePointRule(codePoint)) {
+                    return hasUnicodePageGlyph(codePoint);
+                }
+            }
+            return false;
+        }
 
-        if ((behavior & ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_ASCII) != 0 && isAscii) {
+        boolean isPua = isPrivateUseArea(codePoint);
+        if ((behavior & BEHAVIOR_KEEP_ASCII) != 0 && isAscii) {
             return true;
         }
-        if ((behavior & ModernTextEngine.DEFAULT_FONT_BEHAVIOR_KEEP_OTHER) != 0) {
+        if ((behavior & BEHAVIOR_KEEP_OTHER) != 0) {
             if (isPua) {
                 return hasUnicodePageGlyph(codePoint);
             }
@@ -309,7 +417,7 @@ public final class VanillaBitmapFont {
                 }
             }
         } catch (IOException e) {
-            ModernUI.LOGGER.debug(ModernGlyphManager.MARKER, "Failed to load ascii.png bitmap font", e);
+            ModernUI.LOGGER.debug(ModernUI.MARKER, "Failed to load ascii.png bitmap font", e);
         }
     }
 
@@ -343,7 +451,8 @@ public final class VanillaBitmapFont {
         BufferedImage img = null;
         IResourceManager rm = Minecraft.getMinecraft().getResourceManager();
         if (rm != null) {
-            ResourceLocation loc = new ResourceLocation(String.format("textures/font/unicode_page_%02x.png", page));
+            ResourceLocation loc = new ResourceLocation(
+                    String.format(Locale.ROOT, "textures/font/unicode_page_%02x.png", page));
             try (IResource res = rm.getResource(loc);
                  InputStream in = res.getInputStream()) {
                 img = ImageIO.read(in);
@@ -352,21 +461,5 @@ public final class VanillaBitmapFont {
         }
         mUnicodePages.put(page, img);
         return img;
-    }
-
-    /**
-     * Packs RGBA pixels of {@code data} into a newly allocated direct ByteBuffer (caller frees).
-     */
-    @NonNull
-    public static ByteBuffer toRgbaBuffer(@NonNull BitmapGlyphData data) {
-        ByteBuffer buf = MemoryUtil.memAlloc(data.width * data.height * 4);
-        for (int argb : data.argb) {
-            buf.put((byte) (argb >> 16));
-            buf.put((byte) (argb >> 8));
-            buf.put((byte) argb);
-            buf.put((byte) (argb >>> 24));
-        }
-        buf.flip();
-        return buf;
     }
 }

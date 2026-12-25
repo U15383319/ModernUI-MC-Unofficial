@@ -337,7 +337,7 @@ public final class ModernGlyphManager {
             glyph.width = (short) data.width;
             glyph.height = (short) data.height;
             glyph.bitmapAdvance = data.advance;
-            ByteBuffer pixels = VanillaBitmapFont.toRgbaBuffer(data);
+            ByteBuffer pixels = toRgbaBuffer(data);
             try {
                 if (!mBitmapAtlas.stitch(glyph, pixels)) {
                     glyph.x = ModernBakedGlyph.UNBAKED;
@@ -348,6 +348,19 @@ public final class ModernGlyphManager {
             }
         }
         return glyph;
+    }
+
+    @NonNull
+    private static ByteBuffer toRgbaBuffer(@NonNull VanillaBitmapFont.BitmapGlyphData data) {
+        ByteBuffer buf = MemoryUtil.memAlloc(data.width * data.height * 4);
+        for (int argb : data.argb) {
+            buf.put((byte) (argb >> 16));
+            buf.put((byte) (argb >> 8));
+            buf.put((byte) argb);
+            buf.put((byte) (argb >>> 24));
+        }
+        buf.flip();
+        return buf;
     }
 
     @Nullable
