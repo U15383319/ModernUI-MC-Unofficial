@@ -283,7 +283,7 @@ public final class ModernUIConfig {
 
         @Config.LangKey("modernui.config.text.firstFontFamily")
         @Config.Comment("The first font family to use. See fallbackFontFamilyList.")
-        public String firstFontFamily = "Source Han Sans CN Medium";
+        public String firstFontFamily = "Inter Frozen Medium";
 
         @Config.LangKey("modernui.config.text.fallbackFontFamilyList")
         @Config.Comment({
@@ -292,8 +292,9 @@ public final class ModernUIConfig {
                 "Each element can be the name of an installed font family (for instance: Segoe UI),",
                 "or the path of a font file (for instance: C:/Fonts/x.ttf). Missing fonts are skipped."})
         public String[] fallbackFontFamilyList = {
-                "Noto Sans", "Segoe UI", "San Francisco", "Open Sans",
-                "Microsoft YaHei UI", "SimHei", "STHeiti", "Segoe UI Symbol"};
+                "Source Han Sans CN Medium", "Noto Sans", "Segoe UI Variable", "Segoe UI",
+                "San Francisco", "Open Sans", "Microsoft YaHei UI", "SimHei", "STHeiti",
+                "Segoe UI Symbol", "mui-i18n-compat"};
 
         @Config.LangKey("modernui.config.text.fontRegistrationList")
         @Config.Comment({

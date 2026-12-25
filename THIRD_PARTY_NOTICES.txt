@@ -19,3 +19,22 @@ for the full license text.
    Copyright (C) Google LLC
    Source: https://github.com/googlefonts/noto-emoji
    License: Apache License 2.0 (see assets/modernui/emoji/license.txt)
+
+4. Bundled OpenType / TrueType Fonts (assets/modernui/font/)
+   All bundled fonts remain under the SIL Open Font License 1.1 (OFL-1.1);
+   see assets/modernui/font/OFL.txt for the full license text and copyright headers.
+   - Inter Frozen (inter-frozen-medium.otf, inter-frozen-medium-italic.otf)
+     Copyright (C) 2020 The Inter Project Authors (RSMS); modified by ModernUI-MC
+     Source: https://github.com/rsms/inter
+     License: SIL Open Font License 1.1 (OFL-1.1)
+   - Source Han Sans CN (source-han-sans-cn-medium.otf)
+     Copyright (C) 2014-2021 Adobe, with Reserved Font Name 'Source'
+     Source: https://github.com/adobe-fonts/source-han-sans
+     License: SIL Open Font License 1.1 (OFL-1.1)
+   - JetBrains Mono (jetbrains-mono-medium.ttf)
+     Copyright (C) 2020 JetBrains s.r.o., with Reserved Font Name 'JetBrains Mono'
+     Source: https://github.com/JetBrains/JetBrainsMono
+     License: SIL Open Font License 1.1 (OFL-1.1)
+   - mui-i18n-compat (muii18ncompat/muii18ncompat.ttf)
+     Copyright (C) 2012 Google Inc.
+     License: SIL Open Font License 1.1 (OFL-1.1)

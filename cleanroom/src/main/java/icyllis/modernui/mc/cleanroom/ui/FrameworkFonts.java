@@ -67,6 +67,7 @@ public final class FrameworkFonts {
     // lazily created, on the loader thread
     private static EmojiFont sEmojiFont;
     private static boolean sEmojiFontLoaded;
+    private static volatile boolean sBundledFontsRegistered;
     private static final Set<String> sRegisteredFiles = ConcurrentHashMap.newKeySet();
 
     private FrameworkFonts() {
@@ -119,6 +120,7 @@ public final class FrameworkFonts {
     @Nonnull
     private static Typeface load(String first, String[] fallbacks, List<File> sources, boolean colorEmoji) {
         long start = System.nanoTime();
+        registerBundledFonts();
         for (File file : FontCollection.listFontFiles(sources)) {
             register(file);
         }
@@ -153,6 +155,26 @@ public final class FrameworkFonts {
         ModernUI.LOGGER.info(UIManager.MARKER, "Loaded framework typeface in {}ms: {}",
                 (System.nanoTime() - start) / 1000000, familyNames);
         return typeface;
+    }
+
+    private static void registerBundledFonts() {
+        if (sBundledFontsRegistered) {
+            return;
+        }
+        sBundledFontsRegistered = true;
+        for (String resource : FontCollection.BUNDLED_FONT_RESOURCES) {
+            try (InputStream stream = FrameworkFonts.class.getResourceAsStream(resource)) {
+                if (stream == null) {
+                    continue;
+                }
+                for (FontFamily family : FontFamily.createFamilies(stream, /*register*/ true)) {
+                    ModernUI.LOGGER.info(UIManager.MARKER, "Registered bundled framework font family \"{}\" from {}",
+                            family.getFamilyName(), resource);
+                }
+            } catch (Exception e) {
+                ModernUI.LOGGER.warn(UIManager.MARKER, "Failed to register bundled framework font {}", resource, e);
+            }
+        }
     }
 
     private static void register(File file) {

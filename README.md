@@ -88,3 +88,4 @@ cd cleanroom
 - Licensed under **[LGPL-3.0-or-later](LICENSE)**. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 - Unofficial Minecraft 1.12.2 port maintained by **Gvxwsur**, based on **[Modern UI for Minecraft](https://github.com/BloCamLimb/ModernUI-MC)** and **[ModernUI / Arc3D](https://github.com/BloCamLimb/ModernUI)** by **BloCamLimb** (LGPL-3.0-or-later).
 - Color emoji assets from **[Google Noto Emoji](https://github.com/googlefonts/noto-emoji)** under the Apache License 2.0; see [common/src/main/resources/assets/modernui/emoji/license.txt](common/src/main/resources/assets/modernui/emoji/license.txt).
+- Bundled fonts (**Inter**, **Source Han Sans CN**, **JetBrains Mono**, **mui-i18n-compat**) under the **SIL Open Font License 1.1 (OFL-1.1)**; see [common/src/main/resources/assets/modernui/font/OFL.txt](common/src/main/resources/assets/modernui/font/OFL.txt) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

@@ -66,7 +66,7 @@ public final class TextLayoutEngine {
 
     // config values
     public static volatile boolean sEnabled = true;
-    public static volatile String sFirstFontFamily = "Source Han Sans CN Medium";
+    public static volatile String sFirstFontFamily = "Inter Frozen Medium";
     public static volatile String[] sFallbackFontFamilyList = new String[0];
     public static volatile String[] sFontRegistrationList = new String[0];
     public static volatile float sBaseFontSize = DEFAULT_BASE_FONT_SIZE;

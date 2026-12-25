@@ -26,6 +26,7 @@ import javax.annotation.Nonnull;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -39,7 +40,19 @@ import java.util.Set;
  */
 public final class FontCollection {
 
+    /**
+     * Classpath locations of OFL-1.1 fonts bundled in the mod JAR (matching upstream ModernUI-MC).
+     */
+    public static final String[] BUNDLED_FONT_RESOURCES = {
+            "/assets/modernui/font/inter-frozen-medium.otf",
+            "/assets/modernui/font/inter-frozen-medium-italic.otf",
+            "/assets/modernui/font/source-han-sans-cn-medium.otf",
+            "/assets/modernui/font/jetbrains-mono-medium.ttf",
+            "/assets/modernui/font/muii18ncompat/muii18ncompat.ttf"
+    };
+
     private static Set<String> sAvailableFamilies;
+    private static boolean sBundledFontsRegistered;
 
     private final Font[] mFonts;
     private final String[] mNames;
@@ -78,6 +91,34 @@ public final class FontCollection {
     // canonical paths of font files that have been registered
     private static final Set<String> sRegisteredFiles = new HashSet<>();
 
+    /**
+     * Registers fonts bundled inside {@code assets/modernui/font/} to the local graphics environment.
+     */
+    public static synchronized void registerBundledFonts() {
+        if (sBundledFontsRegistered) {
+            return;
+        }
+        sBundledFontsRegistered = true;
+        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        Set<String> available = getAvailableFamilies();
+        for (String resource : BUNDLED_FONT_RESOURCES) {
+            try (InputStream stream = FontCollection.class.getResourceAsStream(resource)) {
+                if (stream == null) {
+                    continue;
+                }
+                Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
+                ge.registerFont(font);
+                String family = font.getFamily(Locale.ROOT);
+                available.add(family.toLowerCase(Locale.ROOT));
+                available.add(font.getFamily().toLowerCase(Locale.ROOT));
+                ModernUI.LOGGER.info(ModernUI.MARKER, "Registered bundled font family \"{}\" from {}",
+                        family, resource);
+            } catch (Exception e) {
+                ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to register bundled font {}", resource, e);
+            }
+        }
+    }
+
     private static boolean isFontFile(@Nonnull File file) {
         String name = file.getName().toLowerCase(Locale.ROOT);
         return file.isFile() && (name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc"));
@@ -111,6 +152,7 @@ public final class FontCollection {
     }
 
     public static synchronized void registerFonts(@Nonnull List<File> sources) {
+        registerBundledFonts();
         List<File> files = listFontFiles(sources);
         if (files.isEmpty()) {
             return;
@@ -145,6 +187,7 @@ public final class FontCollection {
      */
     @Nonnull
     public static FontCollection create(@Nonnull List<String> families) {
+        registerBundledFonts();
         List<Font> fonts = new ArrayList<>();
         List<String> names = new ArrayList<>();
         Set<String> available = getAvailableFamilies();
