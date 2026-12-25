@@ -112,12 +112,15 @@ import org.lwjgl.sdl.SDLMouse;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 
 import static org.lwjgl.glfw.GLFW.*;
@@ -200,7 +203,9 @@ public final class UIManager implements LifecycleOwner {
         try {
             long start = System.nanoTime();
             Core.initialize();
-            if (!Core.initOpenGL(new ContextOptions())) {
+            ContextOptions options = new ContextOptions();
+            loadBootstrapProperties(options);
+            if (!Core.initOpenGL(options)) {
                 ModernUI.LOGGER.error(MARKER, "Modern UI framework is not supported by your GPU (OpenGL 3.3)");
                 return false;
             }
@@ -212,6 +217,55 @@ public final class UIManager implements LifecycleOwner {
         } catch (Throwable t) {
             ModernUI.LOGGER.error(MARKER, "Failed to initialize Modern UI framework", t);
             return false;
+        }
+    }
+
+    /**
+     * Reads optional low-level graphics bootstrap switches from
+     * {@code config/ModernUI/bootstrap.properties} (matching upstream ModernUI-MC).
+     */
+    private static void loadBootstrapProperties(@Nonnull ContextOptions options) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.gameDir == null) {
+            return;
+        }
+        File dir = new File(mc.gameDir, "config/" + ModernUI.NAME_CPT);
+        File file = new File(dir, "bootstrap.properties");
+        Properties props = new Properties();
+        if (file.isFile()) {
+            try (FileInputStream in = new FileInputStream(file)) {
+                props.load(in);
+            } catch (IOException e) {
+                ModernUI.LOGGER.warn(MARKER, "Failed to read bootstrap.properties", e);
+            }
+        }
+        boolean dirty = false;
+        String useStaging = props.getProperty("arc3d_context_useStagingBuffers");
+        if (useStaging != null) {
+            options.mUseStagingBuffers = Boolean.parseBoolean(useStaging.trim());
+        } else {
+            props.setProperty("arc3d_context_useStagingBuffers", Boolean.toString(options.mUseStagingBuffers));
+            dirty = true;
+        }
+        String allowSpirv = props.getProperty("arc3d_context_allowGLSPIRV");
+        if (allowSpirv != null) {
+            options.mAllowGLSPIRV = Boolean.parseBoolean(allowSpirv.trim());
+        } else {
+            props.setProperty("arc3d_context_allowGLSPIRV", Boolean.toString(options.mAllowGLSPIRV));
+            dirty = true;
+        }
+        String skipGlChecks = props.getProperty("arc3d_context_skipGLErrorChecks");
+        if (skipGlChecks != null && !skipGlChecks.trim().isEmpty()) {
+            options.mSkipGLErrorChecks = Boolean.parseBoolean(skipGlChecks.trim());
+        }
+        if (dirty) {
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                props.store(out, "Modern UI Bootstrap Properties (takes effect on next restart)");
+            } catch (IOException e) {
+                ModernUI.LOGGER.debug(MARKER, "Failed to write bootstrap.properties", e);
+            }
         }
     }
 

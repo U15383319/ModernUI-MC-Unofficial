@@ -1,0 +1,343 @@
+key.categories.modernui=Modern UI
+key.modernui.openCenter=開啟控制中心
+key.modernui.zoom=放大
+
+modernui.config.title=Modern UI
+modernui.config.screen=介面
+modernui.config.screen.tooltip=背景、模糊效果與視窗行為。
+modernui.config.tooltip=提示框
+modernui.config.tooltip.tooltip=現代化的提示框樣式。
+modernui.config.general=通用
+modernui.config.general.tooltip=其他功能。
+
+modernui.config.screen.animationDuration=動畫時長
+modernui.config.screen.animationDuration.tooltip=介面背景顏色與模糊半径的動畫時長（毫秒）。（0 = 關閉）
+modernui.config.screen.backgroundColor=背景顏色
+modernui.config.screen.backgroundColor.tooltip=介面背景顏色，格式為 #RRGGBB 或 #AARRGGBB。一到四个值，依次代表左上、右上、右下、左下的顏色。
+modernui.config.screen.blurEffect=模糊效果
+modernui.config.screen.blurEffect.tooltip=開啟介面時為背景添加模糊效果。如遇到問題或電腦配置較低，請關閉此項。
+modernui.config.screen.blurWithBackground=僅帶背景時模糊
+modernui.config.screen.blurWithBackground.tooltip=模糊效果僅作用於帶有背景的介面。
+modernui.config.screen.blurRadius=模糊半径
+modernui.config.screen.blurRadius.tooltip=兩次高斯捲積模糊的強度。
+modernui.config.screen.blurBlacklist=模糊黑名單
+modernui.config.screen.blurBlacklist.tooltip=開啟時不啟用模糊效果的介面類（及其子類）列表。
+modernui.config.screen.inventoryPause=開啟物品欄時暫停
+modernui.config.screen.inventoryPause.tooltip=（測試版）開啟物品欄（包括創造模式物品欄）時暫停單人遊戲。
+modernui.config.screen.framerateInactive=非活動幀率
+modernui.config.screen.framerateInactive.tooltip=視窗失去焦點或最小化時的幀率上限，0 = 不改變。
+modernui.config.screen.framerateMinimized=最小化幀率
+modernui.config.screen.framerateMinimized.tooltip=視窗最小化時的幀率上限，0 = 與非活動幀率相同。
+modernui.config.screen.masterVolumeInactive=非活動主音量
+modernui.config.screen.masterVolumeInactive.tooltip=視窗失去焦點或最小化時的主音量倍率，1 = 不改變。
+modernui.config.screen.masterVolumeMinimized=最小化主音量
+modernui.config.screen.masterVolumeMinimized.tooltip=視窗最小化時的主音量倍率，1 = 與非活動主音量相同。
+
+modernui.config.tooltip.enable=現代提示框
+modernui.config.tooltip.enable.tooltip=啟用 Modern UI 提示框樣式，或恢復原版樣式。
+modernui.config.tooltip.roundedShape=圓角形狀
+modernui.config.tooltip.roundedShape.tooltip=使用圓角提示框，或使用原版形狀。
+modernui.config.tooltip.centerTitle=標題置中
+modernui.config.tooltip.centerTitle.tooltip=物品提示框的標題置中顯示。
+modernui.config.tooltip.titleBreak=標題分隔線
+modernui.config.tooltip.titleBreak.tooltip=在提示框標題下方添加分隔線。
+modernui.config.tooltip.exactPositioning=精確定位
+modernui.config.tooltip.exactPositioning.tooltip=將提示框精確對齊到像素網格，移動更平滑。
+modernui.config.tooltip.colorFill=填充顏色
+modernui.config.tooltip.colorFill.tooltip=提示框填充顏色，格式為 #RRGGBB 或 #AARRGGBB。
+modernui.config.tooltip.colorStroke=邊框顏色
+modernui.config.tooltip.colorStroke.tooltip=提示框邊框顏色，格式為 #RRGGBB 或 #AARRGGBB。
+modernui.config.tooltip.borderCycleTime=邊框顏色周期
+modernui.config.tooltip.borderCycleTime.tooltip=提示框邊框顏色循環一次的時長（毫秒）。（0 = 關閉）
+modernui.config.tooltip.borderWidth=邊框寬度
+modernui.config.tooltip.borderWidth.tooltip=圓角提示框的邊框寬度。
+modernui.config.tooltip.cornerRadius=圓角半径
+modernui.config.tooltip.cornerRadius.tooltip=圓角提示框的圓角半径。
+modernui.config.tooltip.shadowRadius=陰影半径
+modernui.config.tooltip.shadowRadius.tooltip=圓角提示框的陰影半径。
+modernui.config.tooltip.shadowOpacity=陰影不透明度
+modernui.config.tooltip.shadowOpacity.tooltip=圓角提示框的陰影不透明度。
+modernui.config.tooltip.adaptiveColors=自適應顏色
+modernui.config.tooltip.adaptiveColors.tooltip=提示框邊框顏色根據物品名稱與稀有度自動變化。
+
+modernui.config.general.ding=叮
+modernui.config.general.ding.tooltip=遊戏載入完成時播放提示音。
+modernui.config.general.zoom=視野縮放
+modernui.config.general.zoom.tooltip=按下 C 鍵（預設）將視野放大 4 倍。安裝 OptiFine 時自動停用。
+modernui.config.general.smoothScrolling=平滑捲動
+modernui.config.general.smoothScrolling.tooltip=為原版列表與 Forge 捲動列表啟用平滑捲動。
+modernui.config.general.textFieldUndo=輸入框復原
+modernui.config.general.textFieldUndo.tooltip=在所有輸入框中啟用復原（Ctrl+Z）與重做（Ctrl+Y、Ctrl+Shift+Z）。
+
+modernui.config.text=文字引擎
+modernui.config.text.tooltip=TrueType 字體渲染。
+modernui.config.text.enable=現代文字引擎
+modernui.config.text.enable.tooltip=使用抗鋸齒的 TrueType 字體替換 Minecraft 的像素字體。
+modernui.config.text.firstFontFamily=首選字體
+modernui.config.text.firstFontFamily.tooltip=優先使用的字體，另見後備字體列表。
+modernui.config.text.fallbackFontFamilyList=後備字體列表
+modernui.config.text.fallbackFontFamilyList.tooltip=已安裝的字體名稱或字體文件路徑，按順序使用，不存在的字體會被跳過。
+modernui.config.text.baseFontSize=基礎字號
+modernui.config.text.baseFontSize.tooltip=以介面縮放像素為單位的基礎字號，原版為 8。
+modernui.config.text.baselineShift=基線位置
+modernui.config.text.baselineShift.tooltip=以介面縮放像素為單位的基線位置，原版為 7。
+modernui.config.text.shadowOffset=陰影偏移
+modernui.config.text.shadowOffset.tooltip=文字陰影的偏移，以介面縮放像素為單位。
+modernui.config.text.antiAliasing=抗鋸齒
+modernui.config.text.antiAliasing.tooltip=為文字啟用抗鋸齒。
+modernui.config.text.autoHinting=自動微調
+modernui.config.text.autoHinting.tooltip=將字形對齊到像素網格，低解析度顯示器建議開啟。
+modernui.config.text.cacheLifespan=快取時長
+modernui.config.text.cacheLifespan.tooltip=文字排版快取的回收時間（秒）。
+modernui.config.general.guiScaleSlider=介面尺寸滑塊
+modernui.config.general.guiScaleSlider.tooltip=將視頻設定中的介面尺寸選項改為滑塊，可選擇目前視窗支持的所有縮放倍數。
+modernui.config.text.fontRegistrationList=字體注冊列表
+modernui.config.text.fontRegistrationList.tooltip=額外注冊的字體文件或資料夾。'resourcepacks' 和 'config/ModernUI/fonts' 資料夾中的字體也會自動注冊。
+modernui.config.general.emojiShortcodes=Emoji 簡碼
+modernui.config.general.emojiShortcodes.tooltip=在聊天欄輸入時，將 Slack 或 Discord 風格的簡碼（如 :smile:）替換為 Emoji。
+modernui.config.text.colorEmoji=彩色 Emoji
+modernui.config.text.colorEmoji.tooltip=使用 Google Noto Color Emoji 圖片渲染 Emoji 序列。
+modernui.center.title=Modern UI 控制中心
+modernui.center.advanced=設定檔...
+modernui.center.category.background=背景
+modernui.center.category.window=視窗
+modernui.center.category.tooltipStyle=樣式
+modernui.center.category.tooltipColors=顏色
+modernui.center.category.tooltipShape=形狀
+modernui.center.category.font=字型
+modernui.center.category.textLayout=文字佈局
+modernui.center.category.extension=擴充功能
+modernui.config.screen.windowMode=視窗模式
+modernui.config.screen.windowMode.tooltip=控製視窗模式，普通模式不做任何改變。選擇無邊框模式時，F11 會在該模式與普通視窗之間切換。
+modernui.config.screen.useNewGuiScale=新介面自動縮放
+modernui.config.screen.useNewGuiScale.tooltip=啟用 Modern UI 回應式自動介面縮放（如 2K 屏自動 4x、4K 屏自動 6x，而非原版的 6x 與 8x/9x），并解除 Unicode 語言的偶數倍率限製。
+modernui.windowMode.normal=一般
+modernui.windowMode.fullscreen=全螢幕
+modernui.windowMode.fullscreen_borderless=全螢幕無邊框
+modernui.windowMode.maximized_borderless=最大化無邊框
+modernui.windowMode.windowed=視窗模式
+modernui.windowMode.windowed_borderless=視窗無邊框
+modernui.center.tab.music=音樂
+modernui.music.noTrack=播放一首音樂吧！
+modernui.music.playlist=播放列表
+modernui.music.refresh=重新整理
+modernui.music.openFolder=開啟資料夾
+modernui.music.empty=將 .ogg 或 .wav 文件放入 music 資料夾，然後點擊重新整理。
+modernui.windowMode.maximized=最大化
+modernui.config.general.nativeSettings=經典設定中心
+modernui.config.general.nativeSettings.tooltip=使用不依賴 Modern UI 框架繪製的設定中心。下次開啟設定中心時生效。
+modernui.music.previous=上一首
+modernui.music.next=下一首
+modernui.music.play=播放
+modernui.music.pause=暫停
+modernui.music.volume=音量
+
+modernui.config.framework=Modern UI 框架
+modernui.center.tab.dashboard=首頁
+modernui.center.tab.preferences=偏好設定
+modernui.center.tab.developerOptions=進階選項
+modernui.center.category.screen=畫面
+modernui.center.category.view=視圖
+modernui.center.category.tooltip=物品提示框
+modernui.center.category.text=文字 (MC)
+modernui.center.category.textRendering=文字繪製
+modernui.center.category.system=系統
+modernui.center.screen.backgroundOpacity=背景不透明度
+modernui.center.screen.backgroundDuration=背景淡入持續時間
+modernui.center.screen.blurEffect=背景模糊特效
+modernui.center.screen.blurEffect.tooltip=套用高斯模糊至螢幕背景圖片。
+modernui.center.screen.blurWithBackground=Blur with Screen Background
+modernui.center.screen.blurWithBackground.tooltip=When enabled, Gaussian blur is applied only when the screen has a default background, similar to Minecraft 1.20.6, with better optimization and compatibility.
+modernui.center.screen.blurRadius=模糊半徑
+modernui.center.screen.windowMode=視窗模式
+modernui.center.screen.framerateInactive=最大 FPS（視窗未聚焦時）
+modernui.center.screen.framerateMinimized=最大 FPS（視窗最小化時）
+modernui.center.screen.masterVolumeInactive=主音量倍數（視窗未聚焦時）
+modernui.center.screen.masterVolumeMinimized=主音量倍數（視窗最小化時）
+modernui.center.screen.inventoryPause=物品欄暫停
+modernui.center.screen.inventoryPause.tooltip=當你開啟物品欄時，暫停單人遊戲。
+modernui.center.view.scrollbarSize=捲軸尺寸
+modernui.center.view.touchSlop=觸控容差
+modernui.center.view.hoverSlop=懸停容差
+modernui.center.view.minScrollbarTouchTarget=最小捲軸觸控目標區
+modernui.center.view.minimumFlingVelocity=最小抛擲速度
+modernui.center.view.maximumFlingVelocity=最大抛擲速度
+modernui.center.view.scrollFriction=捲動摩擦係數
+modernui.center.view.overscrollDistance=過度捲動距離
+modernui.center.view.overflingDistance=過度抛擲距離
+modernui.center.view.verticalScrollFactor=垂直捲動係數
+modernui.center.view.horizontalScrollFactor=水平捲動係數
+modernui.center.view.hoverTooltipShowTimeout=懸停提示顯示延遲
+modernui.center.view.hoverTooltipHideTimeout=懸停提示隱藏延遲
+modernui.center.view.uiSounds=介面點擊音效
+modernui.center.system.theme=主題
+modernui.center.system.forceRtlLayout=強制右到左佈局
+modernui.center.system.globalFontScale=全域字型縮放
+modernui.center.system.globalAnimationScale=全域動畫縮放
+modernui.center.system.developerMode=開發人員模式
+modernui.center.font.firstFont=偏好的字型家族
+modernui.center.font.chooseFont=選擇一個字型
+modernui.center.font.openFontFile=開啟字型檔案
+modernui.center.font.fallbackFonts=後備字型系列清單
+modernui.center.font.fallbackFonts.tooltip=預設字型清單的後備字型系列。
+支援輪廓字型（TrueType/OpenType），每行可以是下列兩種情況之一：
+1）英語註冊字型的字型系列名稱，例如：Segoe UI
+2）你 PC 裝置上字型檔案的路徑，例如：../../Fonts/Andy Bold.ttf
+modernui.center.font.colorEmoji=彩色表情圖案
+modernui.center.font.colorEmoji.tooltip=啟用時，Google Noto 彩色表情圖案將包含在字型項目中。否則，表情圖案將以黑白方式呈現。
+modernui.center.font.fontRegistrationList=字型註冊清單
+modernui.center.font.fontRegistrationList.tooltip=By default, font files in the resource packs directory will be registered. This option specifies a set of additional font files (or directories) to register. Registered fonts can be referenced in Modern UI and Minecraft (Modern Text Engine). For TrueType/OpenType Collections, all contained font families will be registered.
+modernui.center.font.antiAliasing=抗鋸齒
+modernui.center.font.linearMetrics=線性度量
+modernui.center.font.linearMetrics.tooltip=啟用時，文字版面配置採用分數度量，停用字型微調，並盡可能套用次像素定位；關閉時，文字版面配置使用整數度量，且啟用完整字型微調。
+modernui.center.extension.ding=提示音
+modernui.center.extension.ding.tooltip=當 Minecraft 載入並進入標題畫面時播放「提示音」。
+modernui.center.extension.tooltip=現代物品提示
+modernui.center.extension.smoothScrolling=平滑捲動
+modernui.center.extension.smoothScrolling.tooltip=啟用在原版的選擇清單和 Forge 的捲動面板中的平滑捲動。
+modernui.center.tooltip.roundedShapes=圓角
+modernui.center.tooltip.centerTitle=置中標題
+modernui.center.tooltip.titleBreak=增加標題分隔
+modernui.center.tooltip.exactPositioning=精確定位
+modernui.center.tooltip.backgroundOpacity=背景不透明度
+modernui.center.tooltip.borderStyle=邊框樣式
+modernui.center.tooltip.borderWidth=邊框寬度
+modernui.center.tooltip.cornerRadius=圓角半徑
+modernui.center.tooltip.shadowRadius=陰影半徑
+modernui.center.tooltip.shadowOpacity=陰影不透明度
+modernui.center.tooltip.adaptiveColors=自適應顏色
+modernui.center.tooltip.adaptiveColors.tooltip=When enabled, border colors will adapt to item name and rarity.
+modernui.center.tooltip.borderCycle=邊框顏色變換時間
+modernui.center.tooltip.borderCycle.tooltip=當不為 0 時，此值（以毫秒為單位）設定從一個頂點的顏色過渡到下一個頂點的持續時間。
+modernui.center.text.textEngine=現代文字引擎
+modernui.center.text.textEngine.tooltip=現代文字引擎提供高品質的文字繪製、解析度獨立的輪廓字型、彩色表情圖案，以及對 Minecraft 的正確 Unicode 文字和版面支援。
+這是 Minecraft 的擴充，Modern UI 本身不受此選項影響。
+modernui.center.text.enhancedTextField=增強文字欄位
+modernui.center.text.enhancedTextField.tooltip=此選項增強了 Minecraft 文字欄位的 Unicode 支援，例如移動字簽而不是代碼點、移動任何語言中的單詞，以及增加復原／重做支援。
+modernui.center.text.emojiShortcodes=表情圖案簡碼
+modernui.center.text.emojiShortcodes.tooltip=啟用時，聊天畫面中的簡碼將被其表情圖案序列替換。例如：
+:phoenix: → 🐦‍🔥
+modernui.center.text.baseFontSize=基本字型大小
+modernui.center.text.baselineShift=基線位移
+modernui.center.text.shadowOffset=陰影位移
+modernui.center.text.cacheLifespan=佈局快取保留時間
+gui.modernui.preset_s=預設值 %s
+gui.modernui.current_s=目前狀態：%s
+gui.modernui.configValue=設定數值
+gui.modernui.browseFiles=瀏覽檔案
+gui.modernui.sourceCode_ssss=原始碼：%s %s %s %s
+gui.modernui.modReleases_ssss=模組發布：%s %s %s %s
+gui.modernui.community_ssss=社群：%s %s %s %s
+gui.modernui.whatsNewIn_s=%s 的新功能
+gui.modernui.resetToDefault=重設為預設值
+gui.modernui.restart_to_work=重新啟動遊戲使設定生效
+gui.modernui.font_reloaded=重新載入預設字型清單
+
+modernui.center.text.defaultFontBehavior=預設字型行為
+modernui.center.text.defaultFontBehavior.tooltip=此選項確定如何使用原版的預設字型。
+忽略全部：使用 Modern UI 字型（強制使用 Unicode 字型）。
+保留 ASCII：保留 ASCII 字型。
+保留其他：保留除 ASCII 字型以外的字型。
+全部保留：保留除 Unicode 字型以外的所有字型。
+modernui.center.text.textDirection=文字方向
+modernui.center.text.textDirection.tooltip=雙向文字（Bidi）的基礎排版方向策略。
+modernui.center.text.lineBreakStyle=換行樣式
+modernui.center.text.lineBreakStyle.tooltip=這與 CSS 的換行屬性相匹配。
+自動：取決於區域設定，可能是正常或嚴格。
+寬鬆：使用最不限制的換行規則。通常用於短行。
+正常：指示使用最常見的換行規則來斷開文字。
+嚴格：指示使用最嚴格的換行規則來斷開文字。
+modernui.center.text.lineBreakWordStyle=換行單詞樣式
+modernui.center.text.lineBreakWordStyle.tooltip=為中日韓文字啟用基於短語的 Unicode 換行。
+modernui.center.text.allowShadow=允許陰影
+modernui.center.text.allowShadow.tooltip=允許文字渲染器繪製陰影；關閉可略微提升效能。
+modernui.center.text.computeDeviceFontSize=在裝置空間計算字型大小
+modernui.center.text.computeDeviceFontSize.tooltip=在 2D 繪製時，此選項允許 Modern UI 從目前坐標變換矩陣中準確計算裝置空間的字型大小。
+這為縮小文字在原版中的呈現提供了完美的支援，但可能增加顯示卡記憶體使用量。
+停用時，Modern UI 將在適當的情況下使用 SDF 文字繪製。
+此選項僅適用於輪廓字型。
+modernui.center.text.allowSdfTextIn2D=在 2D 中使用 SDF 文字
+modernui.center.text.allowSdfTextIn2D.tooltip=對縮放或旋轉的 2D 文字啟用 SDF 著色器渲染。
+modernui.center.text.useTextShadersInWorld=在 3D 世界中使用文字著色器
+modernui.center.text.useTextShadersInWorld.tooltip=在 3D 世界（告示牌、生物名牌、懸浮文字）中啟用 SDF 文字著色器。
+modernui.center.text.minPixelDensityForSdf=SDF 最小像素密度
+modernui.center.text.minPixelDensityForSdf.tooltip=SDF 著色器點陣化字形時使用的最小解析度倍率。
+modernui.center.text.fixedResolution=固定解析度
+modernui.center.text.fixedResolution.tooltip=將文字引擎解析度固定為 2 倍，不受介面縮放影響。
+modernui.center.text.linearSampling=線性采樣（A8 圖集）
+modernui.center.text.linearSampling.tooltip=為 A8 直接掩碼字形圖集啟用雙線性過濾。
+modernui.center.text.bitmapOffset=位圖位移
+modernui.center.text.bitmapOffset.tooltip=資源包點陣圖字形的水平偏移量（GUI 像素）。
+modernui.center.text.outlineOffset=輪廓位移
+modernui.center.text.outlineOffset.tooltip=SDF 描邊著色器不可用時的回退描邊偏移量。
+modernui.config.tooltip.arrowScrollFactor=方向鍵捲動係數
+modernui.config.tooltip.arrowScrollFactor.tooltip=按上下方向鍵捲動過長提示框時的捲動距離。（0 = 關閉）
+modernui.config.general.dingSound=載入提示音
+modernui.config.general.dingSound.tooltip=遊戏載入完成時播放的自定义音效 ID（留空使用預設經驗球拾取音效）。
+modernui.config.general.dingVolume=載入提示音量
+modernui.config.general.dingVolume.tooltip=遊戏載入完成時“叮”提示音的播放音量。
+modernui.center.tooltip.arrowScrollFactor=方向鍵捲動係數
+modernui.center.tooltip.arrowScrollFactor.tooltip=When not zero, this value sets the amount to scroll the tooltip in response to a up/down arrow key pressed event, requires Exact Positioning.
+modernui.center.extension.dingSound=載入提示音
+modernui.center.extension.dingSound.tooltip=遊戏載入完成時播放的自定义音效 ID（留空使用預設經驗球拾取音效）。
+modernui.center.extension.dingVolume=載入提示音量
+modernui.center.extension.dingVolume.tooltip=遊戏載入完成時“叮”提示音的播放音量。
+
+modernui.center.screen.guiScale.tooltip=調整遊戏介面的整體縮放倍率，“自動”將按目前視窗尺寸選擇合適倍率。
+modernui.center.screen.backgroundOpacity.tooltip=調整介面背景的整體不透明度（直接修改背景顏色的 Alpha 通道）。
+modernui.center.screen.backgroundDuration.tooltip=介面背景顏色與模糊半径的平滑淡入動畫時長（毫秒）。（0 = 關閉）
+modernui.center.screen.blurRadius.tooltip=兩次高斯捲積模糊的半径強度，數值越大背景越模糊。
+modernui.center.screen.windowMode.tooltip=控製遊戏視窗模式，普通模式不做修改；選擇無邊框模式時，按 F11 可在無邊框與普通視窗間切換。
+modernui.center.screen.framerateInactive.tooltip=視窗失去焦點或最小化時的幀率上限，0 = 不限製。
+modernui.center.screen.framerateMinimized.tooltip=視窗最小化時的幀率上限，0 = 與失焦幀率相同。
+modernui.center.screen.masterVolumeInactive.tooltip=視窗失去焦點或最小化時的主音量倍率，1 = 不改變。
+modernui.center.screen.masterVolumeMinimized.tooltip=視窗最小化時的主音量倍率，1 = 與失焦音量相同。
+modernui.center.view.scrollbarSize.tooltip=Modern UI 介面捲動條的預設寬度（dp）。
+modernui.center.view.touchSlop.tooltip=滑鼠拖拽開始觸發捲動前允許移動的最小像素距離（dp）。
+modernui.center.view.hoverSlop.tooltip=判定滑鼠懸停保持靜止時允許抖動的像素範圍（dp）。
+modernui.center.view.minScrollbarTouchTarget.tooltip=捲動條滑塊的最小可點擊區域尺寸（dp）。
+modernui.center.view.minimumFlingVelocity.tooltip=觸發惯性滑動的最小速度（dp/秒）。
+modernui.center.view.maximumFlingVelocity.tooltip=惯性滑動允許的最大速度（dp/秒）。
+modernui.center.view.scrollFriction.tooltip=列表滑動時的阻尼摩擦係數，數值越小滑行越遠。
+modernui.center.view.overscrollDistance.tooltip=列表滾到邊界時允許過度拉動的最大回彈距離（dp）。
+modernui.center.view.overflingDistance.tooltip=列表快速滑到邊界時允許過度回彈的最大距離（dp）。
+modernui.center.view.verticalScrollFactor.tooltip=滾輪捲動一格時的垂直捲動距離（dp）。
+modernui.center.view.horizontalScrollFactor.tooltip=按住 Shift 捲動滾輪時的水平捲動距離（dp）。
+modernui.center.view.hoverTooltipShowTimeout.tooltip=滑鼠懸停在控件上多久後顯示詳細提示（毫秒）。
+modernui.center.view.hoverTooltipHideTimeout.tooltip=滑鼠懸停提示顯示後自動隱藏的逾時時間（毫秒）。
+modernui.center.view.uiSounds.tooltip=點擊 Modern UI 設定介面按鈕和控件時播放點擊音效。
+modernui.center.system.theme.tooltip=Modern UI 介面全域 Material 3 主題與配色疊加資源 ID。
+modernui.center.system.forceRtlLayout.tooltip=強製使用從右到左（RTL）的介面佈局方向，否則跟隨目前語言設定。
+modernui.center.system.globalFontScale.tooltip=Modern UI 設定介面文字的全域縮放倍率。
+modernui.center.system.globalAnimationScale.tooltip=Modern UI 介面所有過渡動畫的時長倍率（數值越大動畫越慢）。
+modernui.center.system.developerMode.tooltip=啟用開發者模式，解鎖進階除錯快捷鍵（Ctrl+Shift+Y/P/N/M/T/G）與佈局邊界檢查。
+modernui.center.font.firstFont.tooltip=優先使用的字體家族，點擊可展開下拉列表選擇系統字體或瀏覽本地 .ttf/.otf 文件。
+modernui.center.font.antiAliasing.tooltip=為遊戏文字啟用抗鋸齒平滑邊緣。
+key.modernui.zoom.tooltip=按下 C 鍵（預設值）進行 4 倍放大，這與 OptiFine 相同。
+modernui.center.extension.tooltip.tooltip=啟用 Modern UI 現代化物品提示框樣式，關閉則恢復原版提示框。
+modernui.center.tooltip.roundedShapes.tooltip=啟用圓角提示框與柔和陰影，關閉則使用直角原版外觀。
+modernui.center.tooltip.centerTitle.tooltip=將物品提示框第一行名稱置中顯示。
+modernui.center.tooltip.titleBreak.tooltip=在提示框標題與下方說明之間添加一條水平分隔線。
+modernui.center.tooltip.exactPositioning.tooltip=將提示框按真實像素精確對齊，移動更平滑；方向鍵滾屏需開啟此項。
+modernui.center.tooltip.backgroundOpacity.tooltip=調整提示框背景填充的不透明度。
+modernui.center.tooltip.borderStyle.tooltip=點擊展開調整圓角、邊框寬度、陰影、動態顏色、流光周期及四角漸變取色器。
+modernui.center.tooltip.borderWidth.tooltip=圓角提示框的邊框線條寬度。
+modernui.center.tooltip.cornerRadius.tooltip=圓角提示框的圓角弧度半径。
+modernui.center.tooltip.shadowRadius.tooltip=圓角提示框外圍柔和陰影的擴散半径。
+modernui.center.tooltip.shadowOpacity.tooltip=圓角提示框外圍陰影的不透明度。
+modernui.center.text.baseFontSize.tooltip=遊戏文字的基礎字號（以 GUI 縮放像素計，原版為 8）。
+modernui.center.text.baselineShift.tooltip=遊戏文字的垂直基線偏移（以 GUI 縮放像素計，原版為 7）。
+modernui.center.text.shadowOffset.tooltip=遊戏文字陰影的偏移距離（以 GUI 縮放像素計）。
+modernui.center.text.cacheLifespan.tooltip=文字排版快取的自動回收時間（秒）。
+modernui.config.text.defaultFontBehavior=預設字體行為
+modernui.config.text.defaultFontBehavior.tooltip=控製是否保留資源包中的原版點陣圖字體（ascii.png / unicode_page_*.png）。ONLY_INCLUDE 模式按預設字體規則集正則放行。
+modernui.config.text.defaultFontRuleSet=預設字體規則集
+modernui.config.text.defaultFontRuleSet.tooltip=當預設字體行為為 ONLY_INCLUDE 時生效的正則表達式列表（可匹配點陣圖路徑如 unicode_page_e0 或碼點如 U+E000）。
+modernui.config.text.bitmapOffset=點陣圖字形偏移
+modernui.config.text.bitmapOffset.tooltip=資源包點陣圖字形的水平偏移量（GUI 像素）。
+modernui.config.text.allowShadow=允許文字陰影
+modernui.config.text.allowShadow.tooltip=允許文字渲染器繪製陰影；關閉可略微提升效能。
+modernui.config.text.computeDeviceFontSize=計算裝置字號
+modernui.config.text.computeDeviceFontSize.tooltip=為等比縮放的 2D 介面文字按實際設备像素字號點陣化，保持縮放文字清晰銳利。
+modernui.config.tooltip.appleSkinIntegration=AppleSkin 提示框內嵌聯動
+modernui.config.tooltip.appleSkinIntegration.tooltip=將 AppleSkin 的飢餓值與飽和度圖示直接渲染在 Modern UI 圓角提示框內部，替代外部獨立灰框。
