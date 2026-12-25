@@ -25,12 +25,21 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import javax.annotation.Nonnull;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -51,10 +60,29 @@ public final class FontCollection {
             "/assets/modernui/font/muii18ncompat/muii18ncompat.ttf"
     };
 
+    private static final class RegisteredFamily {
+        final String displayName;
+        // Indexed by AWT style mask: 0=PLAIN, 1=BOLD, 2=ITALIC, 3=BOLD|ITALIC
+        final Font[] styles = new Font[4];
+        final float[] sizeScales = {1.0f, 1.0f, 1.0f, 1.0f};
+
+        RegisteredFamily(String displayName) {
+            this.displayName = displayName;
+        }
+    }
+
     private static Set<String> sAvailableFamilies;
     private static boolean sBundledFontsRegistered;
 
-    private final Font[] mFonts;
+    // Lowercase family name -> RegisteredFamily holding real Font instances created via Font.createFont()
+    // so AWT never falls back to Dialog.plain on localized/OTF preferred family names.
+    private static final Map<String, RegisteredFamily> sRegisteredFamilies = new HashMap<>();
+
+    // canonical paths of font files that have been registered
+    private static final Set<String> sRegisteredFiles = new HashSet<>();
+
+    private final Font[][] mFontStyles;
+    private final float[][] mSizeScales;
     private final String[] mNames;
 
     // code point -> font index
@@ -63,8 +91,9 @@ public final class FontCollection {
     // (index, style, size) -> derived font
     private final Long2ObjectOpenHashMap<Font> mDerivedFonts = new Long2ObjectOpenHashMap<>();
 
-    private FontCollection(Font[] fonts, String[] names) {
-        mFonts = fonts;
+    private FontCollection(Font[][] fontStyles, float[][] sizeScales, String[] names) {
+        mFontStyles = fontStyles;
+        mSizeScales = sizeScales;
         mNames = names;
         mFontIndexCache.defaultReturnValue(-1);
     }
@@ -88,9 +117,6 @@ public final class FontCollection {
         return sAvailableFamilies;
     }
 
-    // canonical paths of font files that have been registered
-    private static final Set<String> sRegisteredFiles = new HashSet<>();
-
     /**
      * Registers fonts bundled inside {@code assets/modernui/font/} to the local graphics environment.
      */
@@ -99,24 +125,138 @@ public final class FontCollection {
             return;
         }
         sBundledFontsRegistered = true;
-        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        Set<String> available = getAvailableFamilies();
         for (String resource : BUNDLED_FONT_RESOURCES) {
             try (InputStream stream = FontCollection.class.getResourceAsStream(resource)) {
                 if (stream == null) {
                     continue;
                 }
-                Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
-                ge.registerFont(font);
-                String family = font.getFamily(Locale.ROOT);
-                available.add(family.toLowerCase(Locale.ROOT));
-                available.add(font.getFamily().toLowerCase(Locale.ROOT));
-                ModernUI.LOGGER.info(ModernUI.MARKER, "Registered bundled font family \"{}\" from {}",
-                        family, resource);
+                byte[] bytes = readAllBytes(stream);
+                registerFontBytes(bytes, resource);
             } catch (Exception e) {
                 ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to register bundled font {}", resource, e);
             }
         }
+    }
+
+    private static void registerFontBytes(@Nonnull byte[] bytes, @Nonnull String sourceLabel) throws Exception {
+        Font font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
+        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        ge.registerFont(font);
+
+        float sizeScale = computeT2kCffScaleCompensation(font, bytes);
+        int styleSlot = detectStyleSlot(font);
+
+        String rootFamily = font.getFamily(Locale.ROOT);
+        String localeFamily = font.getFamily();
+        String rootKey = rootFamily.toLowerCase(Locale.ROOT);
+        String localeKey = localeFamily.toLowerCase(Locale.ROOT);
+
+        Set<String> available = getAvailableFamilies();
+        available.add(rootKey);
+        available.add(localeKey);
+
+        RegisteredFamily entry = sRegisteredFamilies.get(rootKey);
+        if (entry == null) {
+            entry = sRegisteredFamilies.get(localeKey);
+        }
+        if (entry == null) {
+            entry = new RegisteredFamily(rootFamily);
+        }
+        if (entry.styles[styleSlot] == null) {
+            entry.styles[styleSlot] = font;
+            entry.sizeScales[styleSlot] = sizeScale;
+        }
+        sRegisteredFamilies.put(rootKey, entry);
+        sRegisteredFamilies.put(localeKey, entry);
+
+        if (sizeScale != 1.0f) {
+            ModernUI.LOGGER.info(ModernUI.MARKER,
+                    "Registered font family \"{}\" (style={}, scaleFix={}) from {}",
+                    rootFamily, styleSlot, sizeScale, sourceLabel);
+        } else {
+            ModernUI.LOGGER.info(ModernUI.MARKER,
+                    "Registered font family \"{}\" from {}", rootFamily, sourceLabel);
+        }
+    }
+
+    private static int detectStyleSlot(@Nonnull Font font) {
+        int style = font.getStyle() & (Font.BOLD | Font.ITALIC);
+        String name = font.getFontName(Locale.ROOT).toLowerCase(Locale.ROOT);
+        if (name.contains("italic") || name.contains("oblique")) {
+            style |= Font.ITALIC;
+        }
+        if (name.contains("bold") && !name.contains("semibold") && !name.contains("demibold")) {
+            style |= Font.BOLD;
+        }
+        return style;
+    }
+
+    /**
+     * Oracle JDK 8's proprietary T2K rasterizer hardcodes unitsPerEm=1000 for CFF OpenType (.otf)
+     * fonts and ignores the CFF FontMatrix, rendering UPM=2048 CFF fonts (such as Inter Frozen)
+     * at 2.048x their true size. FreeType-based JVMs (OpenJDK / Azul / JDK 11+) render them at 1x.
+     * Detect the actual rendered cap height at 32pt and return {@code 1000f / upm} only when needed.
+     */
+    private static float computeT2kCffScaleCompensation(@Nonnull Font font, @Nonnull byte[] sfntBytes) {
+        int cffUpm = parseCffUnitsPerEm(sfntBytes);
+        if (cffUpm <= 0 || cffUpm == 1000) {
+            return 1.0f;
+        }
+        char probe = font.canDisplay('H') ? 'H' : (font.canDisplay('0') ? '0' : 0);
+        if (probe == 0) {
+            return 1.0f;
+        }
+        FontRenderContext frc = new FontRenderContext(null, true, false);
+        Font testFont = font.deriveFont(Font.PLAIN, 32.0f);
+        GlyphVector gv = testFont.createGlyphVector(frc, new char[]{probe});
+        Rectangle bounds = gv.getPixelBounds(frc, 0, 0);
+        // Normal cap height at 32pt is ~20-26px; T2K UPM=2048 renders at ~47-50px (> 35px).
+        if (bounds.height > 35) {
+            return 1000.0f / cffUpm;
+        }
+        return 1.0f;
+    }
+
+    /**
+     * Parses the SFNT table directory and returns {@code head.unitsPerEm} if the font contains
+     * a CFF outline table ({@code "CFF "}), or {@code -1} otherwise.
+     */
+    private static int parseCffUnitsPerEm(@Nonnull byte[] data) {
+        if (data.length < 12) {
+            return -1;
+        }
+        int numTables = ((data[4] & 0xFF) << 8) | (data[5] & 0xFF);
+        if (data.length < 12 + numTables * 16) {
+            return -1;
+        }
+        boolean hasCff = false;
+        int headOffset = -1;
+        for (int i = 0; i < numTables; i++) {
+            int off = 12 + i * 16;
+            if (data[off] == 'C' && data[off + 1] == 'F' && data[off + 2] == 'F' && data[off + 3] == ' ') {
+                hasCff = true;
+            } else if (data[off] == 'h' && data[off + 1] == 'e' && data[off + 2] == 'a' && data[off + 3] == 'd') {
+                headOffset = ((data[off + 8] & 0xFF) << 24)
+                        | ((data[off + 9] & 0xFF) << 16)
+                        | ((data[off + 10] & 0xFF) << 8)
+                        | (data[off + 11] & 0xFF);
+            }
+        }
+        if (!hasCff || headOffset < 0 || headOffset + 20 > data.length) {
+            return -1;
+        }
+        return ((data[headOffset + 18] & 0xFF) << 8) | (data[headOffset + 19] & 0xFF);
+    }
+
+    @Nonnull
+    private static byte[] readAllBytes(@Nonnull InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(4096, in.available()));
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
     }
 
     private static boolean isFontFile(@Nonnull File file) {
@@ -124,10 +264,6 @@ public final class FontCollection {
         return file.isFile() && (name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc"));
     }
 
-    /**
-     * Registers font files to the local graphics environment, then their families can be
-     * referenced by name. Directories are scanned (not recursively).
-     */
     /**
      * Lists font files in the given files and folders (not recursive).
      */
@@ -151,14 +287,16 @@ public final class FontCollection {
         return files;
     }
 
+    /**
+     * Registers font files to the local graphics environment, then their families can be
+     * referenced by name. Directories are scanned (not recursively).
+     */
     public static synchronized void registerFonts(@Nonnull List<File> sources) {
         registerBundledFonts();
         List<File> files = listFontFiles(sources);
         if (files.isEmpty()) {
             return;
         }
-        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        Set<String> available = getAvailableFamilies();
         for (File file : files) {
             String path;
             try {
@@ -169,13 +307,8 @@ public final class FontCollection {
             if (!sRegisteredFiles.add(path)) {
                 continue;
             }
-            try {
-                Font font = Font.createFont(Font.TRUETYPE_FONT, file);
-                ge.registerFont(font);
-                String family = font.getFamily(Locale.ROOT);
-                available.add(family.toLowerCase(Locale.ROOT));
-                available.add(font.getFamily().toLowerCase(Locale.ROOT));
-                ModernUI.LOGGER.info(ModernUI.MARKER, "Registered font family \"{}\" from {}", family, path);
+            try (FileInputStream in = new FileInputStream(file)) {
+                registerFontBytes(readAllBytes(in), path);
             } catch (Exception e) {
                 ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to register font file {}", path, e);
             }
@@ -186,48 +319,92 @@ public final class FontCollection {
      * Creates a font collection from family names or font file paths, missing fonts are skipped.
      */
     @Nonnull
-    public static FontCollection create(@Nonnull List<String> families) {
+    public static synchronized FontCollection create(@Nonnull List<String> families) {
         registerBundledFonts();
-        List<Font> fonts = new ArrayList<>();
+        List<Font[]> fontStyles = new ArrayList<>();
+        List<float[]> sizeScales = new ArrayList<>();
         List<String> names = new ArrayList<>();
         Set<String> available = getAvailableFamilies();
         Set<String> added = new HashSet<>();
+
         for (String name : families) {
             if (name == null) {
                 continue;
             }
             name = name.trim();
-            if (name.isEmpty() || !added.add(name.toLowerCase(Locale.ROOT))) {
+            if (name.isEmpty()) {
                 continue;
             }
-            Font font = null;
             String lower = name.toLowerCase(Locale.ROOT);
+            if (!added.add(lower)) {
+                continue;
+            }
             if (lower.endsWith(".ttf") || lower.endsWith(".otf") || lower.endsWith(".ttc")) {
                 File file = new File(name);
                 if (file.isFile()) {
-                    try {
-                        font = Font.createFont(Font.TRUETYPE_FONT, file);
+                    try (FileInputStream in = new FileInputStream(file)) {
+                        byte[] bytes = readAllBytes(in);
+                        Font font = Font.createFont(Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
+                        float scale = computeT2kCffScaleCompensation(font, bytes);
+                        Font[] slots = new Font[4];
+                        float[] scales = {scale, scale, scale, scale};
+                        slots[0] = font.deriveFont(Font.PLAIN, 1f);
+                        fontStyles.add(slots);
+                        sizeScales.add(scales);
+                        names.add(font.getFamily(Locale.ROOT));
                     } catch (Exception e) {
                         ModernUI.LOGGER.warn(ModernUI.MARKER, "Failed to load font file {}", name, e);
                     }
                 }
+            } else if (sRegisteredFamilies.containsKey(lower)) {
+                RegisteredFamily rf = sRegisteredFamilies.get(lower);
+                Font[] slots = new Font[4];
+                float[] scales = {1.0f, 1.0f, 1.0f, 1.0f};
+                for (int s = 0; s < 4; s++) {
+                    if (rf.styles[s] != null) {
+                        slots[s] = rf.styles[s].deriveFont(1f);
+                        scales[s] = rf.sizeScales[s];
+                    }
+                }
+                if (slots[0] == null) {
+                    for (int s = 1; s < 4; s++) {
+                        if (slots[s] != null) {
+                            slots[0] = slots[s];
+                            scales[0] = scales[s];
+                            break;
+                        }
+                    }
+                }
+                if (slots[0] != null) {
+                    fontStyles.add(slots);
+                    sizeScales.add(scales);
+                    names.add(rf.displayName);
+                }
             } else if (available.contains(lower)) {
-                font = new Font(name, Font.PLAIN, 1);
-            }
-            if (font != null) {
-                fonts.add(font.deriveFont(Font.PLAIN, 1f));
-                names.add(font.getFamily(Locale.ROOT));
+                Font base = new Font(name, Font.PLAIN, 1);
+                Font[] slots = new Font[4];
+                slots[0] = base.deriveFont(Font.PLAIN, 1f);
+                fontStyles.add(slots);
+                sizeScales.add(new float[]{1.0f, 1.0f, 1.0f, 1.0f});
+                names.add(base.getFamily(Locale.ROOT));
             }
         }
         // the logical font always exists, it is a composite font with platform fallbacks
-        fonts.add(new Font(Font.SANS_SERIF, Font.PLAIN, 1));
+        Font[] sansSlots = new Font[4];
+        sansSlots[0] = new Font(Font.SANS_SERIF, Font.PLAIN, 1);
+        fontStyles.add(sansSlots);
+        sizeScales.add(new float[]{1.0f, 1.0f, 1.0f, 1.0f});
         names.add(Font.SANS_SERIF);
+
         ModernUI.LOGGER.info(ModernUI.MARKER, "Text engine font collection: {}", names);
-        return new FontCollection(fonts.toArray(new Font[0]), names.toArray(new String[0]));
+        return new FontCollection(
+                fontStyles.toArray(new Font[0][]),
+                sizeScales.toArray(new float[0][]),
+                names.toArray(new String[0]));
     }
 
     public int getFontCount() {
-        return mFonts.length;
+        return mFontStyles.length;
     }
 
     @Nonnull
@@ -241,9 +418,9 @@ public final class FontCollection {
     public int getFontIndex(int codePoint) {
         int index = mFontIndexCache.get(codePoint);
         if (index == -1) {
-            index = mFonts.length - 1;
-            for (int i = 0; i < mFonts.length - 1; i++) {
-                if (mFonts[i].canDisplay(codePoint)) {
+            index = mFontStyles.length - 1;
+            for (int i = 0; i < mFontStyles.length - 1; i++) {
+                if (mFontStyles[i][0].canDisplay(codePoint)) {
                     index = i;
                     break;
                 }
@@ -254,14 +431,29 @@ public final class FontCollection {
     }
 
     /**
-     * Returns a derived font with the given AWT style and size.
+     * Returns a derived font with the given AWT style and size (with T2K CFF UPM compensation if active).
      */
     @Nonnull
     public Font getFont(int index, int style, float size) {
-        long key = ((long) index << 40) | ((long) style << 32) | (Float.floatToIntBits(size) & 0xFFFFFFFFL);
+        int s = style & (Font.BOLD | Font.ITALIC);
+        long key = ((long) index << 40) | ((long) s << 32) | (Float.floatToIntBits(size) & 0xFFFFFFFFL);
         Font font = mDerivedFonts.get(key);
         if (font == null) {
-            font = mFonts[index].deriveFont(style, size);
+            Font[] slots = mFontStyles[index];
+            float[] scales = mSizeScales[index];
+            if (slots[s] != null) {
+                // Dedicated face exists for this exact style (e.g. PLAIN, or bundled Inter Frozen Medium Italic).
+                font = slots[s].deriveFont(size * scales[s]);
+            } else if (s == (Font.BOLD | Font.ITALIC) && slots[Font.ITALIC] != null) {
+                // Dedicated italic face exists: apply synthetic bold on top of it.
+                font = slots[Font.ITALIC].deriveFont(Font.BOLD, size * scales[Font.ITALIC]);
+            } else if (s == (Font.BOLD | Font.ITALIC) && slots[Font.BOLD] != null) {
+                // Dedicated bold face exists: apply synthetic italic on top of it.
+                font = slots[Font.BOLD].deriveFont(Font.ITALIC, size * scales[Font.BOLD]);
+            } else {
+                // No dedicated face for this style: synthesize style from base PLAIN face.
+                font = slots[0].deriveFont(s, size * scales[0]);
+            }
             mDerivedFonts.put(key, font);
         }
         return font;
