@@ -70,7 +70,6 @@ public final class ClientEventHandler {
     private boolean mZoomMode;
     private boolean mZoomSmoothCamera;
     private boolean mHasOptiFine;
-    private boolean mHasAngelica;
 
     private ClientEventHandler() {
     }
@@ -79,7 +78,7 @@ public final class ClientEventHandler {
         ClientRegistry.registerKeyBinding(OPEN_CONFIG_KEY);
         ClientRegistry.registerKeyBinding(ZOOM_KEY);
         INSTANCE.mHasOptiFine = OptiFineIntegration.isOptiFineLoaded();
-        INSTANCE.mHasAngelica = IrisApiIntegration.isAngelicaLoaded();
+        IrisApiIntegration.isAngelicaLoaded();
         INSTANCE.mFrameTimeMillis = Minecraft.getSystemTime();
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance().bus().register(INSTANCE);
@@ -186,7 +185,8 @@ public final class ClientEventHandler {
     public void onChangeFov(@Nonnull FOVUpdateEvent event) {
         final Minecraft minecraft = Minecraft.getMinecraft();
         boolean zoomActive = false;
-        if (sZoom && !mHasOptiFine && !mHasAngelica && minecraft.currentScreen == null) {
+        if (sZoom && !mHasOptiFine && !IrisApiIntegration.isAngelicaZoomEnabled()
+                && minecraft.currentScreen == null) {
             zoomActive = ZOOM_KEY.getIsKeyPressed();
         }
         if (zoomActive) {

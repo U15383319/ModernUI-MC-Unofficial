@@ -118,6 +118,7 @@ public enum BlurHandler {
         if (hasScreen && !mHasScreen) {
             EntityRenderer gr = minecraft.entityRenderer;
             if (!blocked && sBlurEffect && !mBlurring && OpenGlHelper.shadersSupported &&
+                    !IrisApiIntegration.isShaderPackInUse() &&
                     gr.theShaderGroup == null && sBlurRadius >= 1) {
                 mBlurring = true;
                 if (sBackgroundDuration > 0 && sBlurWithBackground) {
@@ -179,7 +180,7 @@ public enum BlurHandler {
     }
 
     public boolean toggleRadialBlur() {
-        if (!OpenGlHelper.shadersSupported) {
+        if (!OpenGlHelper.shadersSupported || IrisApiIntegration.isShaderPackInUse()) {
             return false;
         }
         EntityRenderer gr = Minecraft.getMinecraft().entityRenderer;
@@ -296,10 +297,13 @@ public enum BlurHandler {
     }
 
     public void drawScreenBackground(@Nonnull GuiScreen screen, int x1, int y1, int x2, int y2) {
+        if (mBlurring && IrisApiIntegration.isShaderPackInUse()) {
+            stopBlur();
+        }
         if (mBlurring && mBlurGroup == null || mBlurGroup != null &&
                 Minecraft.getMinecraft().entityRenderer.theShaderGroup == null) {
             mBlurGroup = null;
-            if (OpenGlHelper.shadersSupported) {
+            if (OpenGlHelper.shadersSupported && !IrisApiIntegration.isShaderPackInUse()) {
                 loadBlur();
                 updateRadius(mBlurRadius);
             }
@@ -311,7 +315,8 @@ public enum BlurHandler {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glShadeModel(GL11.GL_SMOOTH);
 
         Tessellator tess = Tessellator.instance;

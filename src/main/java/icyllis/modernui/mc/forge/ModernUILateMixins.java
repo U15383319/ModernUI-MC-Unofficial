@@ -1,0 +1,62 @@
+/*
+ * Modern UI.
+ * Copyright (C) 2019-2026 BloCamLimb. All rights reserved.
+ *
+ * Modern UI is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * Modern UI is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with Modern UI. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package icyllis.modernui.mc.forge;
+
+import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
+import com.gtnewhorizon.gtnhmixins.LateMixin;
+import cpw.mods.fml.relauncher.FMLLaunchHandler;
+import icyllis.modernui.mc.ModernUI;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Registers optional mod compatibility mixins via UniMixins late mixin loading.
+ */
+@LateMixin
+public final class ModernUILateMixins implements ILateMixinLoader {
+
+    @Override
+    public String getMixinConfig() {
+        return "mixins.modernui.late.json";
+    }
+
+    @Override
+    public List<String> getMixins(Set<String> loadedMods) {
+        if (!FMLLaunchHandler.side().isClient()) {
+            return Collections.emptyList();
+        }
+        List<String> mixins = new ArrayList<>();
+        boolean hasNEI = loadedMods.contains("NotEnoughItems");
+        boolean hasCCC = loadedMods.contains("CodeChickenCore");
+        ClassLoader cl = ModernUILateMixins.class.getClassLoader();
+        if (hasNEI && cl.getResource("codechicken/nei/guihook/GuiContainerManager.class") != null) {
+            mixins.add("MixinGuiContainerManager");
+        }
+        if ((hasNEI || hasCCC) && cl.getResource("codechicken/lib/gui/GuiDraw.class") != null) {
+            mixins.add("MixinGuiDraw");
+        }
+        if (!mixins.isEmpty()) {
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Enabled late compatibility mixins: {}", mixins);
+        }
+        return mixins;
+    }
+}

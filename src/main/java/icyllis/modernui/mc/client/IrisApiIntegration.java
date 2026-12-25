@@ -21,6 +21,7 @@ package icyllis.modernui.mc.client;
 import cpw.mods.fml.common.Loader;
 import icyllis.modernui.mc.ModernUI;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
@@ -32,6 +33,10 @@ public final class IrisApiIntegration {
     private static boolean sHasAngelica;
     private static Object sIrisApiInstance;
     private static Method sIsShaderPackInUse;
+    private static Field sAngelicaEnableZoom;
+    private static Field sAngelicaEnableFontRenderer;
+    private static Field sAngelicaEnableHudCaching;
+    private static Field sAngelicaEnableIris;
 
     private IrisApiIntegration() {
     }
@@ -52,9 +57,49 @@ public final class IrisApiIntegration {
                 tryBind("net.coderbot.iris.api.v0.IrisApi");
             }
             if (sHasAngelica) {
-                ModernUI.LOGGER.info(ModernUI.MARKER, "Angelica detected (irisApi={})", sIrisApiInstance != null);
+                bindAngelicaConfig();
+                ModernUI.LOGGER.info(ModernUI.MARKER,
+                        "Angelica detected (irisApi={}, enableIris={}, enableFontRenderer={}, enableHudCaching={}, enableZoom={})",
+                        sIrisApiInstance != null,
+                        readBool(sAngelicaEnableIris, false),
+                        readBool(sAngelicaEnableFontRenderer, false),
+                        readBool(sAngelicaEnableHudCaching, false),
+                        readBool(sAngelicaEnableZoom, true));
             }
             sInitialized = true;
+        }
+    }
+
+    private static void bindAngelicaConfig() {
+        try {
+            Class<?> cfg = Class.forName(
+                    "com.gtnewhorizons.angelica.config.AngelicaConfig",
+                    false,
+                    IrisApiIntegration.class.getClassLoader());
+            sAngelicaEnableZoom = tryField(cfg, "enableZoom");
+            sAngelicaEnableFontRenderer = tryField(cfg, "enableFontRenderer");
+            sAngelicaEnableHudCaching = tryField(cfg, "enableHudCaching");
+            sAngelicaEnableIris = tryField(cfg, "enableIris");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static Field tryField(Class<?> clazz, String name) {
+        try {
+            return clazz.getField(name);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean readBool(Field field, boolean fallback) {
+        if (field == null) {
+            return fallback;
+        }
+        try {
+            return field.getBoolean(null);
+        } catch (Throwable ignored) {
+            return fallback;
         }
     }
 
@@ -78,6 +123,21 @@ public final class IrisApiIntegration {
     public static boolean isAngelicaLoaded() {
         init();
         return sHasAngelica;
+    }
+
+    public static boolean isAngelicaZoomEnabled() {
+        init();
+        return sHasAngelica && readBool(sAngelicaEnableZoom, true);
+    }
+
+    public static boolean isAngelicaFontRendererEnabled() {
+        init();
+        return sHasAngelica && readBool(sAngelicaEnableFontRenderer, false);
+    }
+
+    public static boolean isAngelicaHudCachingEnabled() {
+        init();
+        return sHasAngelica && readBool(sAngelicaEnableHudCaching, false);
     }
 
     public static boolean isIrisApiLoaded() {

@@ -31,8 +31,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Routes rendering and measuring of {@code Minecraft.fontRenderer} to the Modern UI text engine.
+ * Runs at priority 900 so it executes before Angelica's BatchingFontRenderer (priority 1000)
+ * when the Modern UI text engine is enabled, while cleanly falling back when disabled.
  */
-@Mixin(FontRenderer.class)
+@Mixin(value = FontRenderer.class, priority = 900)
 public abstract class MixinFontRenderer {
 
     @Shadow
@@ -57,6 +59,16 @@ public abstract class MixinFontRenderer {
     @Shadow
     private int[] colorCode;
 
+    @Shadow
+    private void resetStyles() {
+    }
+
+    @Shadow(remap = false)
+    protected abstract void enableAlpha();
+
+    @Shadow(remap = false)
+    protected abstract void setColor(float r, float g, float b, float a);
+
     @Unique
     private boolean modernUI$isEngineActive() {
         if (!TextLayoutEngine.sEnabled) {
@@ -64,6 +76,62 @@ public abstract class MixinFontRenderer {
         }
         Minecraft mc = Minecraft.getMinecraft();
         return mc != null && (Object) this == mc.fontRenderer;
+    }
+
+    @Unique
+    private int modernUI$renderString(String text, int x, int y, int color, boolean shadow) {
+        if (text == null) {
+            return 0;
+        }
+        if ((color & 0xFC000000) == 0) {
+            color |= 0xFF000000;
+        }
+        if (shadow) {
+            color = (color & 0xFCFCFC) >> 2 | (color & 0xFF000000);
+        }
+        this.red = (color >> 16 & 255) / 255.0F;
+        this.blue = (color >> 8 & 255) / 255.0F;
+        this.green = (color & 255) / 255.0F;
+        this.alpha = (color >> 24 & 255) / 255.0F;
+        this.setColor(this.red, this.blue, this.green, this.alpha);
+        this.posX = (float) x;
+        this.posY = (float) y;
+        final TextLayoutEngine engine = TextLayoutEngine.INSTANCE;
+        float drawX = this.posX;
+        float drawY = this.posY;
+        if (shadow) {
+            float offset = engine.getShadowOffset() - 1.0f;
+            drawX += offset;
+            drawY += offset;
+        }
+        this.posX += engine.drawText(text, drawX, drawY,
+                this.red, this.blue, this.green, this.alpha, shadow, this.colorCode);
+        return (int) this.posX;
+    }
+
+    @Inject(method = "drawString(Ljava/lang/String;IIIZ)I", at = @At("HEAD"), cancellable = true)
+    private void onDrawString(String text, int x, int y, int color, boolean dropShadow,
+                              CallbackInfoReturnable<Integer> cir) {
+        if (modernUI$isEngineActive()) {
+            this.enableAlpha();
+            this.resetStyles();
+            int result;
+            if (dropShadow) {
+                result = modernUI$renderString(text, x + 1, y + 1, color, true);
+                result = Math.max(result, modernUI$renderString(text, x, y, color, false));
+            } else {
+                result = modernUI$renderString(text, x, y, color, false);
+            }
+            cir.setReturnValue(result);
+        }
+    }
+
+    @Inject(method = "renderString", at = @At("HEAD"), cancellable = true)
+    private void onRenderString(String text, int x, int y, int color, boolean dropShadow,
+                                CallbackInfoReturnable<Integer> cir) {
+        if (modernUI$isEngineActive()) {
+            cir.setReturnValue(modernUI$renderString(text, x, y, color, dropShadow));
+        }
     }
 
     @Inject(method = "renderStringAtPos", at = @At("HEAD"), cancellable = true)

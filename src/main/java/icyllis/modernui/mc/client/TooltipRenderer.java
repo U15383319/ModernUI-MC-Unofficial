@@ -70,6 +70,47 @@ public final class TooltipRenderer implements ScrollController.IListener {
     private static final int LINE_HEIGHT = 10;
     private static final int TITLE_GAP = 2;
     private static final long MARQUEE_DELAY_MILLIS = 1200;
+    private static final String CCL_TOOLTIP_LINESPACE = "\u00a7h";
+
+    /**
+     * Custom non-text visual line embedded inside a tooltip (e.g. CodeChickenLib ITooltipLineHandler).
+     */
+    public interface CustomLineHandler {
+        int getWidth();
+
+        int getHeight();
+
+        void draw(int x, int y);
+    }
+
+    /**
+     * Resolves a raw tooltip line string into a {@link CustomLineHandler}, or returns {@code null}
+     * for ordinary text lines.
+     */
+    @FunctionalInterface
+    public interface CustomLineResolver {
+        @Nullable
+        CustomLineHandler resolve(@Nonnull String line);
+    }
+
+    private static final class TooltipLine {
+        @Nullable
+        final String text;
+        @Nullable
+        final CustomLineHandler handler;
+        final int width;
+        final int height;
+        final boolean extraSpace;
+
+        TooltipLine(@Nullable String text, @Nullable CustomLineHandler handler,
+                    int width, int height, boolean extraSpace) {
+            this.text = text;
+            this.handler = handler;
+            this.width = width;
+            this.height = height;
+            this.extraSpace = extraSpace;
+        }
+    }
 
     private static final int[] FORMATTING_COLORS = {
             0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
@@ -307,22 +348,27 @@ public final class TooltipRenderer implements ScrollController.IListener {
     }
 
     private static boolean shouldShowTitleGap(@Nullable ItemStack stack,
-                                              @Nonnull List<String> lines,
+                                              @Nonnull List<TooltipLine> entries,
                                               int titleLinesCount) {
-        if (lines.size() <= titleLinesCount) {
+        if (titleLinesCount <= 0 || entries.size() <= titleLinesCount || entries.get(0).text == null) {
             return false;
         }
         if (stack != null) {
             return true;
         }
-        if (titleLinesCount > 1 || isBlankLine(lines.get(titleLinesCount))) {
+        TooltipLine next = entries.get(titleLinesCount);
+        if (titleLinesCount > 1 || (next.text != null && isBlankLine(next.text))) {
             return false;
         }
         int singleStyle = -2;
-        int limit = Math.min(lines.size(), 3);
+        int limit = Math.min(entries.size(), 3);
         for (int i = 0; i < limit; i++) {
-            String line = lines.get(i);
-            if (isBlankLine(line)) {
+            TooltipLine entry = entries.get(i);
+            if (entry.handler != null) {
+                return true;
+            }
+            String line = entry.text;
+            if (line == null || isBlankLine(line)) {
                 continue;
             }
             int lineStyle = findSingleStyle(line);
@@ -408,6 +454,19 @@ public final class TooltipRenderer implements ScrollController.IListener {
                             int screenWidth, int screenHeight,
                             int maxTextWidth,
                             @Nonnull FontRenderer font) {
+        drawTooltip(stack, textLines, mouseX, mouseY, screenWidth, screenHeight, maxTextWidth, font, null);
+    }
+
+    /**
+     * Draws a Modern UI tooltip with optional custom visual line handlers (used by NEI / CodeChickenLib).
+     */
+    public void drawTooltip(@Nullable ItemStack stack,
+                            @Nonnull List<String> textLines,
+                            int mouseX, int mouseY,
+                            int screenWidth, int screenHeight,
+                            int maxTextWidth,
+                            @Nonnull FontRenderer font,
+                            @Nullable CustomLineResolver customLineResolver) {
         if (textLines.isEmpty()) {
             return;
         }
@@ -416,7 +475,28 @@ public final class TooltipRenderer implements ScrollController.IListener {
         final boolean primaryDraw = (mNumDrawsInThisFrame == 0);
         mNumDrawsInThisFrame++;
 
-        final String title = textLines.get(0);
+        List<TooltipLine> entries = new ArrayList<>(textLines.size());
+        int tooltipTextWidth = 0;
+        for (String rawLine : textLines) {
+            String line = rawLine != null ? rawLine : "";
+            CustomLineHandler handler = customLineResolver != null ? customLineResolver.resolve(line) : null;
+            if (handler != null) {
+                int w = Math.max(0, handler.getWidth());
+                int h = Math.max(0, handler.getHeight());
+                entries.add(new TooltipLine(null, handler, w, h, false));
+                tooltipTextWidth = Math.max(tooltipTextWidth, w);
+            } else {
+                boolean extraSpace = line.endsWith(CCL_TOOLTIP_LINESPACE);
+                String clean = extraSpace
+                        ? line.substring(0, line.length() - CCL_TOOLTIP_LINESPACE.length())
+                        : line;
+                int w = font.getStringWidth(clean);
+                entries.add(new TooltipLine(clean, null, w, LINE_HEIGHT, extraSpace));
+                tooltipTextWidth = Math.max(tooltipTextWidth, w);
+            }
+        }
+
+        final String title = entries.get(0).text != null ? entries.get(0).text : "";
         if (!primaryDraw) {
             computeWorkingColor(stack, title);
         } else if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
@@ -425,13 +505,8 @@ public final class TooltipRenderer implements ScrollController.IListener {
             computeWorkingColor(stack, title);
         }
 
-        int tooltipTextWidth = 0;
-        for (String textLine : textLines) {
-            tooltipTextWidth = Math.max(tooltipTextWidth, font.getStringWidth(textLine));
-        }
-
         boolean needsWrap = false;
-        int titleLinesCount = 1;
+        int titleLinesCount = entries.get(0).text != null ? 1 : 0;
         int tooltipX = mouseX + 12;
         if (tooltipX + tooltipTextWidth + 4 > screenWidth) {
             tooltipX = mouseX - 16 - tooltipTextWidth;
@@ -450,22 +525,32 @@ public final class TooltipRenderer implements ScrollController.IListener {
             needsWrap = true;
         }
 
-        if (needsWrap) {
+        if (needsWrap && tooltipTextWidth > 0) {
             int wrappedTooltipWidth = 0;
-            List<String> wrappedTextLines = new ArrayList<>();
-            for (int i = 0; i < textLines.size(); i++) {
+            List<TooltipLine> wrappedEntries = new ArrayList<>(entries.size());
+            for (int i = 0; i < entries.size(); i++) {
+                TooltipLine entry = entries.get(i);
+                if (entry.handler != null) {
+                    wrappedEntries.add(entry);
+                    wrappedTooltipWidth = Math.max(wrappedTooltipWidth, entry.width);
+                    continue;
+                }
+                String text = entry.text != null ? entry.text : "";
                 @SuppressWarnings("unchecked")
-                List<String> wrappedLine = font.listFormattedStringToWidth(textLines.get(i), tooltipTextWidth);
+                List<String> wrappedLine = font.listFormattedStringToWidth(text, tooltipTextWidth);
                 if (i == 0) {
                     titleLinesCount = wrappedLine.size();
                 }
-                for (String line : wrappedLine) {
-                    wrappedTooltipWidth = Math.max(wrappedTooltipWidth, font.getStringWidth(line));
-                    wrappedTextLines.add(line);
+                for (int j = 0; j < wrappedLine.size(); j++) {
+                    String part = wrappedLine.get(j);
+                    int partWidth = font.getStringWidth(part);
+                    boolean partExtra = entry.extraSpace && (j == wrappedLine.size() - 1);
+                    wrappedTooltipWidth = Math.max(wrappedTooltipWidth, partWidth);
+                    wrappedEntries.add(new TooltipLine(part, null, partWidth, LINE_HEIGHT, partExtra));
                 }
             }
             tooltipTextWidth = wrappedTooltipWidth;
-            textLines = wrappedTextLines;
+            entries = wrappedEntries;
 
             if (mouseX > screenWidth / 2) {
                 tooltipX = mouseX - 16 - tooltipTextWidth;
@@ -475,12 +560,21 @@ public final class TooltipRenderer implements ScrollController.IListener {
         }
 
         int tooltipY = mouseY - 12;
-        int tooltipHeight = 8;
-        final boolean titleGap = shouldShowTitleGap(stack, textLines, titleLinesCount);
-        if (textLines.size() > 1) {
-            tooltipHeight += (textLines.size() - 1) * LINE_HEIGHT;
-            if (titleGap) {
-                tooltipHeight += TITLE_GAP;
+        final boolean titleGap = shouldShowTitleGap(stack, entries, titleLinesCount);
+        int tooltipHeight = 0;
+        for (int i = 0; i < entries.size(); i++) {
+            TooltipLine entry = entries.get(i);
+            if (entry.handler != null) {
+                tooltipHeight += entry.height;
+            } else {
+                tooltipHeight += (i == entries.size() - 1) ? 8 : LINE_HEIGHT;
+            }
+            if (i + 1 < entries.size()) {
+                if (titleGap && i + 1 == titleLinesCount) {
+                    tooltipHeight += TITLE_GAP;
+                } else if (entry.extraSpace) {
+                    tooltipHeight += TITLE_GAP;
+                }
             }
         }
 
@@ -575,7 +669,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
         if (!sRoundedShapes || !drawRoundedBackground(tooltipX, tooltipY, tooltipTextWidth, tooltipHeight)) {
             drawVanillaBackground(tooltipX, tooltipY, tooltipTextWidth, tooltipHeight);
         }
-        if (itemTitle && sTitleBreak) {
+        if (itemTitle && sTitleBreak && titleLinesCount > 0) {
             float breakY = tooltipY + titleLinesCount * LINE_HEIGHT;
             fillGrad(tooltipX, breakY - 0.5f, tooltipX + tooltipTextWidth, breakY + 0.5f,
                     0xE0C8C8C8, 0xE0C8C8C8, 0xE0C8C8C8, 0xE0C8C8C8);
@@ -583,19 +677,33 @@ public final class TooltipRenderer implements ScrollController.IListener {
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         int lineY = tooltipY;
-        for (int lineNumber = 0; lineNumber < textLines.size(); ++lineNumber) {
-            String line = textLines.get(lineNumber);
-            int lineX = tooltipX;
-            if (itemTitle && lineNumber < titleLinesCount && sCenterTitle) {
-                lineX += (tooltipTextWidth - font.getStringWidth(line)) / 2;
-            } else if (mLayoutRTL) {
-                lineX += tooltipTextWidth - font.getStringWidth(line);
+        for (int lineNumber = 0; lineNumber < entries.size(); ++lineNumber) {
+            TooltipLine entry = entries.get(lineNumber);
+            if (entry.handler != null) {
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                entry.handler.draw(tooltipX, lineY);
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                lineY += entry.height;
+            } else {
+                int lineX = tooltipX;
+                if (itemTitle && lineNumber < titleLinesCount && sCenterTitle) {
+                    lineX += (tooltipTextWidth - entry.width) / 2;
+                } else if (mLayoutRTL) {
+                    lineX += tooltipTextWidth - entry.width;
+                }
+                font.drawStringWithShadow(entry.text, lineX, lineY, -1);
+                lineY += LINE_HEIGHT;
             }
-            font.drawStringWithShadow(line, lineX, lineY, -1);
-            if (lineNumber + 1 == titleLinesCount) {
-                lineY += TITLE_GAP;
+            if (lineNumber + 1 < entries.size()) {
+                if (itemTitle && lineNumber + 1 == titleLinesCount) {
+                    lineY += TITLE_GAP;
+                } else if (entry.extraSpace) {
+                    lineY += TITLE_GAP;
+                }
             }
-            lineY += LINE_HEIGHT;
         }
 
         if (foodData != null) {
@@ -702,7 +810,8 @@ public final class TooltipRenderer implements ScrollController.IListener {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glShadeModel(GL11.GL_SMOOTH);
 
         Tessellator tess = Tessellator.instance;

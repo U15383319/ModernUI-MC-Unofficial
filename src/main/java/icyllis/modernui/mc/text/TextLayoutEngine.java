@@ -672,7 +672,8 @@ public final class TextLayoutEngine {
         if (!blend) {
             GL11.glEnable(GL11.GL_BLEND);
         }
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
         final Tessellator tess = Tessellator.instance;
         int boundTexture = 0;
