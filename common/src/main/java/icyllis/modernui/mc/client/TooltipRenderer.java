@@ -114,6 +114,9 @@ public final class TooltipRenderer implements ScrollController.IListener {
     // true to use spectrum colors
     private boolean mUseSpectrum;
 
+    // number of tooltips already rendered in the current frame
+    private int mNumDrawsInThisFrame;
+
     private TooltipRenderer() {
     }
 
@@ -139,6 +142,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
         }
         mCurrTimeMillis = timeMillis;
         mCurrDeltaMillis = deltaMillis;
+        mNumDrawsInThisFrame = 0;
     }
 
     /**
@@ -323,8 +327,25 @@ public final class TooltipRenderer implements ScrollController.IListener {
     }
 
     /**
+     * Returns true if the line contains no visible non-whitespace characters after stripping formatting codes.
+     */
+    private static boolean isBlankLine(@Nonnull String line) {
+        final int len = line.length();
+        for (int i = 0; i < len; i++) {
+            char c = line.charAt(i);
+            if (c == '§' && i + 1 < len) {
+                i++;
+            } else if (!Character.isWhitespace(c)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Mirrors upstream title-gap heuristic: always true for ItemStack tooltips with multiple lines,
-     * and true for non-ItemStack tooltips whose first three lines contain distinct styles.
+     * and true for non-ItemStack tooltips whose first line is a single unwrapped title with a style
+     * distinct from the following lines (ignoring blank separator lines).
      */
     private static boolean shouldShowTitleGap(@Nonnull ItemStack stack,
                                               @Nonnull List<String> lines,
@@ -335,10 +356,19 @@ public final class TooltipRenderer implements ScrollController.IListener {
         if (!stack.isEmpty()) {
             return true;
         }
+        // A wrapped multi-line opening sentence or an explicit blank line directly after line 0
+        // indicates body text (e.g. EnchantingPlus info box), not a titled tooltip.
+        if (titleLinesCount > 1 || isBlankLine(lines.get(titleLinesCount))) {
+            return false;
+        }
         int singleStyle = -2;
-        int limit = Math.min(lines.size(), Math.max(titleLinesCount + 2, 3));
+        int limit = Math.min(lines.size(), 3);
         for (int i = 0; i < limit; i++) {
-            int lineStyle = findSingleStyle(lines.get(i));
+            String line = lines.get(i);
+            if (isBlankLine(line)) {
+                continue;
+            }
+            int lineStyle = findSingleStyle(line);
             if (lineStyle == -1) {
                 return true;
             }
@@ -434,8 +464,13 @@ public final class TooltipRenderer implements ScrollController.IListener {
         event.setCanceled(true);
         mDraw = true;
 
+        final boolean primaryDraw = (mNumDrawsInThisFrame == 0);
+        mNumDrawsInThisFrame++;
+
         final String title = textLines.get(0);
-        if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
+        if (!primaryDraw) {
+            computeWorkingColor(stack, title);
+        } else if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
             mLastSeenItem = stack;
             mLastSeenTitle = title;
             computeWorkingColor(stack, title);
@@ -520,43 +555,44 @@ public final class TooltipRenderer implements ScrollController.IListener {
                 partialY = (float) (cursorY - mouseY);
             }
         }
-        final float drawX = tooltipX + partialX;
-        final float drawY = tooltipY + partialY;
-
         // ---- arrow-key smooth scroll & marquee for very long tooltips ----
+        float scroll = 0;
         float maxScroll = 6 + tooltipHeight + 6 - screenHeight;
-        if (maxScroll > 0) {
-            mScroller.setMaxScroll(maxScroll);
-            if (mPendingArrowMove != 0) {
-                if (mMarqueeDir != 0) {
-                    mScroller.scrollTo(mScroll);
-                    mScroller.abortAnimation();
+        if (primaryDraw) {
+            if (maxScroll > 0) {
+                mScroller.setMaxScroll(maxScroll);
+                if (mPendingArrowMove != 0) {
+                    if (mMarqueeDir != 0) {
+                        mScroller.scrollTo(mScroll);
+                        mScroller.abortAnimation();
+                    }
+                    mScroller.scrollBy(mPendingArrowMove * sArrowScrollFactor);
+                    mPendingArrowMove = 0;
                 }
-                mScroller.scrollBy(mPendingArrowMove * sArrowScrollFactor);
+                mScroller.update(ScrollController.getElapsedTime());
+                mScroll = Math.max(0, Math.min(mScroll, maxScroll));
+                if (mMarqueeDir != 0 && mCurrTimeMillis - mMarqueeEndMillis >= MARQUEE_DELAY_MILLIS) {
+                    float t = Math.max(0.0f, Math.min(0.5f * tooltipTextWidth / screenWidth, 0.5f));
+                    float baseMultiplier = (1.5f - t) * 0.01f;
+                    mScroll += mMarqueeDir * mCurrDeltaMillis *
+                            (baseMultiplier + baseMultiplier * Math.min(maxScroll / screenHeight, 1.5f));
+                    if (mMarqueeDir > 0) {
+                        if (mScroll >= maxScroll) {
+                            mMarqueeDir = -1;
+                            mMarqueeEndMillis = mCurrTimeMillis;
+                        }
+                    } else {
+                        if (mScroll <= 0) {
+                            mMarqueeDir = 1;
+                            mMarqueeEndMillis = mCurrTimeMillis;
+                        }
+                    }
+                }
+            } else {
+                mScroll = 0;
                 mPendingArrowMove = 0;
             }
-            mScroller.update(ScrollController.getElapsedTime());
-            mScroll = Math.max(0, Math.min(mScroll, maxScroll));
-            if (mMarqueeDir != 0 && mCurrTimeMillis - mMarqueeEndMillis >= MARQUEE_DELAY_MILLIS) {
-                float t = Math.max(0.0f, Math.min(0.5f * tooltipTextWidth / screenWidth, 0.5f));
-                float baseMultiplier = (1.5f - t) * 0.01f;
-                mScroll += mMarqueeDir * mCurrDeltaMillis *
-                        (baseMultiplier + baseMultiplier * Math.min(maxScroll / screenHeight, 1.5f));
-                if (mMarqueeDir > 0) {
-                    if (mScroll >= maxScroll) {
-                        mMarqueeDir = -1;
-                        mMarqueeEndMillis = mCurrTimeMillis;
-                    }
-                } else {
-                    if (mScroll <= 0) {
-                        mMarqueeDir = 1;
-                        mMarqueeEndMillis = mCurrTimeMillis;
-                    }
-                }
-            }
-        } else {
-            mScroll = 0;
-            mPendingArrowMove = 0;
+            scroll = mScroll;
         }
 
         if (sBorderColorCycle > 0) {
@@ -570,15 +606,17 @@ public final class TooltipRenderer implements ScrollController.IListener {
         GlStateManager.disableLighting();
         GlStateManager.disableDepth();
 
+        // Apply sub-pixel positioning on the GL matrix so PostBackground/PostText listeners
+        // (e.g. Quark VisualStatDisplay, AppleSkin) move in lockstep with the tooltip frame.
         GlStateManager.pushMatrix();
-        GlStateManager.translate(0, -mScroll, 0);
+        GlStateManager.translate(partialX, partialY - scroll, 0);
 
-        if (!sRoundedShapes || !drawRoundedBackground(drawX, drawY, tooltipTextWidth, tooltipHeight)) {
-            drawVanillaBackground(drawX, drawY, tooltipTextWidth, tooltipHeight);
+        if (!sRoundedShapes || !drawRoundedBackground(tooltipX, tooltipY, tooltipTextWidth, tooltipHeight)) {
+            drawVanillaBackground(tooltipX, tooltipY, tooltipTextWidth, tooltipHeight);
         }
         if (itemTitle && sTitleBreak) {
-            float breakY = drawY + titleLinesCount * LINE_HEIGHT;
-            fillGrad(drawX, breakY - 0.5f, drawX + tooltipTextWidth, breakY + 0.5f,
+            float breakY = tooltipY + titleLinesCount * LINE_HEIGHT;
+            fillGrad(tooltipX, breakY - 0.5f, tooltipX + tooltipTextWidth, breakY + 0.5f,
                     0xE0C8C8C8, 0xE0C8C8C8, 0xE0C8C8C8, 0xE0C8C8C8);
         }
 
@@ -586,10 +624,10 @@ public final class TooltipRenderer implements ScrollController.IListener {
                 tooltipX, tooltipY, font, tooltipTextWidth, tooltipHeight));
 
         GlStateManager.enableTexture2D();
-        float lineY = drawY;
+        float lineY = tooltipY;
         for (int lineNumber = 0; lineNumber < textLines.size(); ++lineNumber) {
             String line = textLines.get(lineNumber);
-            float lineX = drawX;
+            float lineX = tooltipX;
             if (itemTitle && lineNumber < titleLinesCount && sCenterTitle) {
                 lineX += (tooltipTextWidth - font.getStringWidth(line)) / 2;
             } else if (mLayoutRTL) {

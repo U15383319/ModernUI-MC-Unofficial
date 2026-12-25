@@ -263,6 +263,12 @@ public class PreferencesFragment extends Fragment {
 
         list.addView(createGuiScaleOption(context));
 
+        new BooleanOption(context, "modernui.config.screen.useNewGuiScale",
+                () -> s.useNewGuiScale, v -> s.useNewGuiScale = v)
+                .setDefaultValue(DEF_SCREEN.useNewGuiScale)
+                .setOnChanged(mOnConfigChanged)
+                .create(list);
+
         list.addView(createColorOpacityOption(context, "modernui.center.screen.backgroundOpacity",
                 () -> s.backgroundColor, v -> s.backgroundColor = v, DEF_SCREEN.backgroundColor, mOnConfigChanged));
 

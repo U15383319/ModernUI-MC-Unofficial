@@ -2,6 +2,13 @@
 
 All notable changes to **Modern UI: Rewind** (Minecraft 1.12.2) are documented in this file.
 
+## [1.0.1] - 2026-12-25
+
+### Improvements & Bug Fixes
+- **Responsive Auto GUI Scale (`useNewGuiScale`)**: Added `MixinScaledResolution` and the `useNewGuiScale` option (enabled by default, matching Modern UI 3.12 / 1.20.1+ V4 scaling). High-resolution displays now pick a comfortable Auto scale (e.g., `4x` on 2K and `6x` on 4K instead of vanilla's `6x` and `8x/9x`), odd scales work under Unicode locales when the Modern Text Engine is enabled, and GUIs that rely on side margins (such as Enchanting Plus's Advanced Enchantment Table) no longer flip their info boxes over item slots.
+- **Third-Party Tooltip Overlay Compatibility (Quark / AppleSkin)**: Applied `exactPositioning` sub-pixel offsets on the OpenGL ModelView matrix before posting `RenderTooltipEvent.PostBackground` and `RenderTooltipEvent.PostText`, eliminating relative jitter between Modern UI's tooltip frame and mod overlays (Quark Visual Stat Display, AppleSkin food overlay, etc.).
+- **Non-Item Tooltip Layout & Multi-Tooltip Isolation**: Prevented `shouldShowTitleGap` from mistaking wrapped multi-line paragraphs or blank-line-separated info boxes (e.g. Enchanting Plus) for centered titles with dividers, and isolated per-frame state (`mNumDrawsInThisFrame`) when multiple tooltips render in the same frame.
+
 ## [1.0.0] (Forge Release / Cleanroom Beta) - 2026-11-27
 
 Initial public release of **Modern UI: Rewind**, an unofficial Minecraft 1.12.2 port of Modern UI with separate **Forge (Release)** and **Cleanroom (Beta)** builds.

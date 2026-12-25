@@ -235,6 +235,8 @@ public final class SettingsSpec {
                 .add(new StringListItem("modernui.config.screen.blurBlacklist", false,
                         DEF_SCREEN.blurBlacklist, () -> s.blurBlacklist, v -> s.blurBlacklist = v))
                 .add(new Category("modernui.center.category.window"))
+                .add(new BoolItem("modernui.config.screen.useNewGuiScale",
+                        DEF_SCREEN.useNewGuiScale, () -> s.useNewGuiScale, v -> s.useNewGuiScale = v))
                 .add(new EnumItem<>("modernui.config.screen.windowMode", WindowModeHandler.getSupportedModes(),
                         DEF_SCREEN.windowMode, () -> s.windowMode, v -> s.windowMode = v,
                         WindowModeHandler.WindowMode::getDisplayName))

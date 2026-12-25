@@ -19,7 +19,8 @@
 		"MixinGuiTextField",
 		"MixinGuiUtilRenderComponents",
 		"MixinInventoryEffectRenderer",
-		"MixinMinecraft"
+		"MixinMinecraft",
+		"MixinScaledResolution"
 	],
 	"injectors": {
 		"defaultRequire": 1

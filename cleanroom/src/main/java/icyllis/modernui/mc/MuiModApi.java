@@ -25,6 +25,7 @@ import icyllis.modernui.fragment.Fragment;
 import icyllis.modernui.graphics.MathUtil;
 import icyllis.modernui.graphics.text.CharSequenceIterator;
 import icyllis.modernui.graphics.text.GraphemeBreak;
+import icyllis.modernui.mc.client.GuiScaleSlider;
 import icyllis.modernui.resources.ResourcesLoader;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
@@ -178,16 +179,7 @@ public final class MuiModApi {
     }
 
     public static int calcGuiScales(int framebufferWidth, int framebufferHeight) {
-        double w = framebufferWidth / 4.0;
-        double h = framebufferHeight / 3.0;
-        double base = Math.min(w, h);
-
-        int det = (int) (base / 80);
-        int min = 2;
-        int max = MathUtil.clamp(det, min, MAX_GUI_SCALE);
-        int auto = max;
-
-        return min << 8 | auto << 4 | max;
+        return GuiScaleSlider.calcGuiScales(framebufferWidth, framebufferHeight);
     }
 
     public static int offsetByGrapheme(String value, int cursor, int dir) {

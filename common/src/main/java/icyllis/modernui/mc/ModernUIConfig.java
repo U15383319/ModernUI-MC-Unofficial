@@ -20,9 +20,12 @@ package icyllis.modernui.mc;
 
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.ClientEventHandler;
+import icyllis.modernui.mc.client.GuiScaleSlider;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import icyllis.modernui.mc.client.WindowModeHandler;
 import icyllis.modernui.mc.text.TextLayoutEngine;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraftforge.common.config.Config;
 
 import java.util.Locale;
@@ -109,6 +112,12 @@ public final class ModernUIConfig {
                 "Control the window mode, normal mode does nothing.",
                 "When a borderless mode is selected, F11 toggles between it and a normal window."})
         public WindowModeHandler.WindowMode windowMode = WindowModeHandler.WindowMode.NORMAL;
+
+        @Config.LangKey("modernui.config.screen.useNewGuiScale")
+        @Config.Comment({
+                "Use Modern UI's responsive Auto GUI scale calculation (matches Modern UI 3.12 / 1.20.1+):",
+                "chooses a more comfortable Auto scale on 2K (4x) and 4K (6x) screens and allows odd scales in Unicode mode."})
+        public boolean useNewGuiScale = true;
 
         @Config.LangKey("modernui.config.screen.inventoryPause")
         @Config.Comment("(Beta) Pause the game when inventory (also includes creative mode) opened.")
@@ -349,6 +358,15 @@ public final class ModernUIConfig {
         BlurHandler.sMasterVolumeInactive = (float) s.masterVolumeInactive;
         BlurHandler.sMasterVolumeMinimized = (float) Math.min(s.masterVolumeMinimized, s.masterVolumeInactive);
         ClientEventHandler.sInventoryPause = s.inventoryPause;
+        boolean guiScaleRuleChanged = GuiScaleSlider.sUseNewGuiScale != s.useNewGuiScale;
+        GuiScaleSlider.sUseNewGuiScale = s.useNewGuiScale;
+        if (guiScaleRuleChanged) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null && mc.currentScreen != null && mc.displayWidth > 0 && mc.displayHeight > 0) {
+                ScaledResolution res = new ScaledResolution(mc);
+                mc.currentScreen.setWorldAndResolution(mc, res.getScaledWidth(), res.getScaledHeight());
+            }
+        }
         WindowModeHandler.sWindowMode = s.windowMode != null ? s.windowMode : WindowModeHandler.WindowMode.NORMAL;
         WindowModeHandler.applyIfChanged();
 
