@@ -46,7 +46,9 @@ import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.input.Keyboard;
 
+import java.awt.Dimension;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -109,9 +111,11 @@ public final class DevSelfTest {
             mc.launchIntegratedServer("modernui_selftest", "Modern UI Self Test",
                     new WorldSettings(1234L, WorldSettings.GameType.SURVIVAL, false, false, WorldType.FLAT));
         });
-        step(() -> mc.thePlayer != null && mc.theWorld != null && mc.currentScreen == null && mTicks > 60,
-                this::printChat);
-        step(() -> mTicks > 15, () -> capture("hud"));
+        step(() -> mc.thePlayer != null && mc.theWorld != null && mTicks > 40, () -> {
+            printChat();
+            mc.displayGuiScreen(null);
+            capture("hud");
+        });
         step(this::idle, () -> mc.displayGuiScreen(new GuiChat()));
         step(() -> mTicks > 10, () -> typeKeys("Hi :smile: :thumbsup: :heart: :ta"));
         step(() -> mTicks > 10, () -> capture("chat_input"));
@@ -142,10 +146,17 @@ public final class DevSelfTest {
         step(() -> mTicks > 15, () -> capture("center_text"));
         step(this::idle, () -> {
             ModernUI.LOGGER.info(ModernUI.MARKER,
-                    "Self test complete: textCache={}, atlases={}, resLevel={}",
+                    "Self test complete: textCache={}, atlases={}, resLevel={}, tooltipShader={}, "
+                            + "angelica={}, angelicaFont={}, angelicaHudCache={}, angelicaZoom={}, iris={}",
                     TextLayoutEngine.INSTANCE.getCacheSize(),
                     TextLayoutEngine.INSTANCE.getAtlasCount(),
-                    TextLayoutEngine.INSTANCE.getResLevel());
+                    TextLayoutEngine.INSTANCE.getResLevel(),
+                    TooltipShader.getProgram(),
+                    IrisApiIntegration.isAngelicaLoaded(),
+                    IrisApiIntegration.isAngelicaFontRendererEnabled(),
+                    IrisApiIntegration.isAngelicaHudCachingEnabled(),
+                    IrisApiIntegration.isAngelicaZoomEnabled(),
+                    IrisApiIntegration.isIrisApiLoaded());
             GameSettings options = mc.gameSettings;
             options.pauseOnLostFocus = mPauseOnLostFocus;
             options.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
@@ -241,6 +252,55 @@ public final class DevSelfTest {
         TooltipRenderer.INSTANCE.drawTooltip(
                 egg, eggLines, event.gui.width / 2 + 20, 28, event.gui.width, event.gui.height, 220,
                 Minecraft.getMinecraft().fontRenderer);
+
+        drawCompatNeiTooltipIfPresent(event.gui);
+    }
+
+    private static void drawCompatNeiTooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> guiDraw = Class.forName("codechicken.lib.gui.GuiDraw");
+            Class<?> handlerIface = Class.forName("codechicken.lib.gui.GuiDraw$ITooltipLineHandler");
+            Object customLine = Proxy.newProxyInstance(
+                    handlerIface.getClassLoader(),
+                    new Class<?>[]{handlerIface},
+                    (proxy, method, args) -> {
+                        if ("getSize".equals(method.getName())) {
+                            return new Dimension(96, 12);
+                        }
+                        if ("draw".equals(method.getName()) && args != null && args.length == 2) {
+                            int x = ((Number) args[0]).intValue();
+                            int y = ((Number) args[1]).intValue();
+                            icyllis.modernui.mc.client.ui.ShapeRenderer.roundRect(
+                                    x, y + 1, x + 92, y + 10, 3.0f, 0xCC3B82F6);
+                            Minecraft.getMinecraft().fontRenderer.drawStringWithShadow(
+                                    "\u00a7fCustom CCL Line", x + 5, y + 2, -1);
+                        }
+                        return null;
+                    });
+            Method getTipLineId = guiDraw.getMethod("getTipLineId", handlerIface);
+            int id = ((Number) getTipLineId.invoke(null, customLine)).intValue();
+            String handlerToken = (String) guiDraw.getField("TOOLTIP_HANDLER").get(null) + id;
+            String lineSpace = (String) guiDraw.getField("TOOLTIP_LINESPACE").get(null);
+
+            ItemStack apple = new ItemStack(Items.golden_apple, 1, 1);
+            TooltipRenderer.INSTANCE.setActiveStack(apple);
+            try {
+                Method drawMultilineTip = guiDraw.getMethod("drawMultilineTip",
+                        net.minecraft.client.gui.FontRenderer.class, int.class, int.class, List.class);
+                List<String> neiLines = new ArrayList<>();
+                neiLines.add("\u00a7dNEI GuiDraw Tooltip" + lineSpace);
+                neiLines.add(handlerToken);
+                neiLines.add("\u00a77Via MixinGuiDraw + LateMixin");
+                drawMultilineTip.invoke(null, Minecraft.getMinecraft().fontRenderer,
+                        18 + 12, gui.height - 78, neiLines);
+            } finally {
+                TooltipRenderer.INSTANCE.setActiveStack(null);
+            }
+        } catch (ClassNotFoundException ignored) {
+            // NEI / CodeChickenLib not loaded in this test run
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test NEI GuiDraw tooltip failed", t);
+        }
     }
 
     @SubscribeEvent

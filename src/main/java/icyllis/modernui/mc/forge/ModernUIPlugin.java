@@ -22,11 +22,13 @@ import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Early loading plugin registering Modern UI's Minecraft 1.7.10 client mixins via UniMixins.
@@ -82,6 +84,34 @@ public final class ModernUIPlugin implements IFMLLoadingPlugin, IEarlyMixinLoade
 
     @Override
     public void injectData(Map<String, Object> data) {
+        if (FMLLaunchHandler.side().isClient() && isDevSelfTestEnabled()) {
+            installHiddenSelfTestWindowHook();
+        }
+    }
+
+    private static boolean isDevSelfTestEnabled() {
+        return Boolean.getBoolean("modernui.dev.selfTest")
+                || "true".equalsIgnoreCase(System.getenv("MODERNUI_DEV_SELFTEST"));
+    }
+
+    private static void installHiddenSelfTestWindowHook() {
+        try {
+            Class<?> displayEvents = Class.forName("me.eigenraven.lwjgl3ify.api.DisplayEvents");
+            Class<?> sdlProperties = Class.forName("org.lwjgl.sdl.SDLProperties");
+            Method setBool = sdlProperties.getMethod(
+                    "SDL_SetBooleanProperty", int.class, CharSequence.class, boolean.class);
+            Method addListener = displayEvents.getMethod("addPreWindowCreateListener", Consumer.class);
+            Consumer<Object> listener = ctx -> {
+                try {
+                    int props = ((Number) ctx.getClass().getMethod("props").invoke(ctx)).intValue();
+                    setBool.invoke(null, props, "SDL.window.create.hidden", true);
+                } catch (Throwable ignored) {
+                }
+            };
+            addListener.invoke(null, listener);
+        } catch (Throwable ignored) {
+            // Not running on LWJGL3ify 3.x SDL3
+        }
     }
 
     @Override
