@@ -1,0 +1,258 @@
+/*
+ * Modern UI.
+ * Copyright (C) 2019-2026 BloCamLimb. All rights reserved.
+ *
+ * Modern UI is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * Modern UI is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with Modern UI. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package icyllis.modernui.mc.client;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import icyllis.modernui.mc.ModernUI;
+import icyllis.modernui.mc.client.ui.CenterScreen;
+import icyllis.modernui.mc.text.TextLayoutEngine;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.SoundCategory;
+import net.minecraft.client.gui.GuiChat;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiNewChat;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiVideoSettings;
+import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraftforge.client.event.GuiScreenEvent;
+import net.minecraftforge.common.MinecraftForge;
+import org.lwjgl.input.Keyboard;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Development self-test for Minecraft 1.7.10.
+ * Enabled via {@code -Dmodernui.dev.selfTest=true} or env {@code MODERNUI_DEV_SELFTEST=true}.
+ */
+public final class DevSelfTest {
+
+    private static final class Step {
+        final BooleanSupplier condition;
+        final Runnable action;
+
+        Step(BooleanSupplier condition, Runnable action) {
+            this.condition = condition;
+            this.action = action;
+        }
+    }
+
+    private final List<Step> mSteps = new ArrayList<>();
+    private int mStep;
+    private int mTicks;
+    private String mPendingCapture;
+    private boolean mDrawTooltips;
+    private boolean mPauseOnLostFocus;
+    private float mMasterVolume = 1.0f;
+
+    private static volatile boolean sActive;
+
+    public static boolean isActive() {
+        return sActive;
+    }
+
+    public static void registerIfEnabled() {
+        if (Boolean.getBoolean("modernui.dev.selfTest")
+                || "true".equalsIgnoreCase(System.getenv("MODERNUI_DEV_SELFTEST"))) {
+            sActive = true;
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Modern UI 1.7.10 self test enabled");
+            DevSelfTest test = new DevSelfTest();
+            GameSettings options = Minecraft.getMinecraft().gameSettings;
+            test.mPauseOnLostFocus = options.pauseOnLostFocus;
+            test.mMasterVolume = options.getSoundLevel(SoundCategory.MASTER);
+            options.pauseOnLostFocus = false;
+            options.setSoundLevel(SoundCategory.MASTER, 0.0f);
+            MinecraftForge.EVENT_BUS.register(test);
+            FMLCommonHandler.instance().bus().register(test);
+        }
+    }
+
+    private DevSelfTest() {
+        final Minecraft mc = Minecraft.getMinecraft();
+        step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 40, () -> capture("menu"));
+        step(this::idle, () -> mc.displayGuiScreen(new CenterScreen(mc.currentScreen)));
+        step(() -> mTicks > 25, () -> capture("center_menu"));
+        step(this::idle, () -> mc.displayGuiScreen(new GuiMainMenu()));
+        step(() -> mc.currentScreen instanceof GuiMainMenu && mTicks > 10, () -> {
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: launching flat test world");
+            mc.launchIntegratedServer("modernui_selftest", "Modern UI Self Test",
+                    new WorldSettings(1234L, WorldSettings.GameType.SURVIVAL, false, false, WorldType.FLAT));
+        });
+        step(() -> mc.thePlayer != null && mc.theWorld != null && mc.currentScreen == null && mTicks > 60,
+                this::printChat);
+        step(() -> mTicks > 15, () -> capture("hud"));
+        step(this::idle, () -> mc.displayGuiScreen(new GuiChat()));
+        step(() -> mTicks > 10, () -> typeKeys("Hi :smile: :thumbsup: :heart: :ta"));
+        step(() -> mTicks > 10, () -> capture("chat_input"));
+        step(this::idle, () -> mc.displayGuiScreen(null));
+        step(this::idle, () -> {
+            mDrawTooltips = true;
+            mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+        });
+        step(() -> mTicks > 30, () -> capture("inventory_tooltips"));
+        step(this::idle, () -> {
+            mDrawTooltips = false;
+            mc.displayGuiScreen(new GuiVideoSettings(new GuiIngameMenu(), mc.gameSettings));
+        });
+        step(() -> mTicks > 20, () -> capture("video"));
+        step(this::idle, () -> mc.displayGuiScreen(new CenterScreen(null)));
+        step(() -> mTicks > 25, () -> capture("center_screen"));
+        step(this::idle, () -> {
+            if (mc.currentScreen instanceof CenterScreen) {
+                ((CenterScreen) mc.currentScreen).selectTabForTest(1);
+            }
+        });
+        step(() -> mTicks > 15, () -> capture("center_tooltip"));
+        step(this::idle, () -> {
+            if (mc.currentScreen instanceof CenterScreen) {
+                ((CenterScreen) mc.currentScreen).selectTabForTest(2);
+            }
+        });
+        step(() -> mTicks > 15, () -> capture("center_text"));
+        step(this::idle, () -> {
+            ModernUI.LOGGER.info(ModernUI.MARKER,
+                    "Self test complete: textCache={}, atlases={}, resLevel={}",
+                    TextLayoutEngine.INSTANCE.getCacheSize(),
+                    TextLayoutEngine.INSTANCE.getAtlasCount(),
+                    TextLayoutEngine.INSTANCE.getResLevel());
+            GameSettings options = mc.gameSettings;
+            options.pauseOnLostFocus = mPauseOnLostFocus;
+            options.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
+            options.saveOptions();
+            mc.shutdown();
+        });
+    }
+
+    private void step(BooleanSupplier condition, Runnable action) {
+        mSteps.add(new Step(condition, action));
+    }
+
+    private boolean idle() {
+        return mPendingCapture == null;
+    }
+
+    private void capture(String name) {
+        mPendingCapture = name;
+    }
+
+    private void printChat() {
+        GuiNewChat chat = Minecraft.getMinecraft().ingameGUI.getChatGUI();
+        chat.printChatMessage(new ChatComponentText(
+                "\u00a7bModern UI 1.7.10\u00a7r \u00a7lBold\u00a7r \u00a7oItalic\u00a7r \u00a7nUnder\u00a7r \u00a7mStrike"));
+        chat.printChatMessage(new ChatComponentText(
+                "\u4e2d\u6587\u6d4b\u8bd5\uff1a\u73b0\u4ee3\u5316\u5b57\u4f53\u5f15\u64ce\u4e0e\u5f69\u8272\u8868\u60c5 \uD83D\uDE04 \uD83D\uDC4D \u2764\uFE0F \uD83C\uDF89 \uD83D\uDD25"));
+    }
+
+    private void typeKeys(String chars) {
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        if (screen == null) {
+            return;
+        }
+        try {
+            Method m = findMethod(GuiScreen.class, "keyTyped", "func_73869_a", char.class, int.class);
+            for (int i = 0; i < chars.length(); i++) {
+                m.invoke(screen, chars.charAt(i), Keyboard.KEY_NONE);
+            }
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test keyTyped failed", t);
+        }
+    }
+
+    private static Method findMethod(Class<?> cls, String mcpName, String srgName, Class<?>... params)
+            throws NoSuchMethodException {
+        try {
+            Method m = cls.getDeclaredMethod(mcpName, params);
+            m.setAccessible(true);
+            return m;
+        } catch (NoSuchMethodException e) {
+            Method m = cls.getDeclaredMethod(srgName, params);
+            m.setAccessible(true);
+            return m;
+        }
+    }
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        mTicks++;
+        if (mStep < mSteps.size()) {
+            Step step = mSteps.get(mStep);
+            if (step.condition.getAsBoolean()) {
+                mStep++;
+                mTicks = 0;
+                step.action.run();
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onDrawScreenPost(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (!mDrawTooltips || event.gui == null) {
+            return;
+        }
+        ItemStack sword = new ItemStack(Items.diamond_sword);
+        sword.addEnchantment(Enchantment.sharpness, 5);
+        List<String> swordLines = Arrays.asList(
+                "\u00a7bDiamond Sword",
+                "\u00a77Sharpness V",
+                "\u00a79+13.25 Attack Damage",
+                "\u00a78Modern UI 1.7.10 Tooltip");
+        TooltipRenderer.INSTANCE.drawTooltip(
+                sword, swordLines, 18, 28, event.gui.width, event.gui.height, 220,
+                Minecraft.getMinecraft().fontRenderer);
+
+        ItemStack egg = new ItemStack(Blocks.dragon_egg);
+        List<String> eggLines = Arrays.asList(
+                "\u00a7dDragon Egg",
+                "\u00a77Spectrum Rainbow Border");
+        TooltipRenderer.INSTANCE.drawTooltip(
+                egg, eggLines, event.gui.width / 2 + 20, 28, event.gui.width, event.gui.height, 220,
+                Minecraft.getMinecraft().fontRenderer);
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && mPendingCapture != null) {
+            String name = mPendingCapture;
+            mPendingCapture = null;
+            Minecraft mc = Minecraft.getMinecraft();
+            ScreenShotHelper.saveScreenshot(
+                    mc.mcDataDir, "selftest_" + name + ".png",
+                    mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            ModernUI.LOGGER.info(ModernUI.MARKER, "Self test: captured selftest_{}.png", name);
+        }
+    }
+}

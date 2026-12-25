@@ -19,20 +19,38 @@
 package icyllis.modernui.mc.forge;
 
 import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
+import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Early loading plugin registering Modern UI's Minecraft 1.7.10 mixins via UniMixins.
+ * Early loading plugin registering Modern UI's Minecraft 1.7.10 client mixins via UniMixins.
  */
 @IFMLLoadingPlugin.Name("ModernUIPlugin")
 @IFMLLoadingPlugin.MCVersion("1.7.10")
 @IFMLLoadingPlugin.SortingIndex(1001)
 public final class ModernUIPlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
+
+    private static final List<String> CLIENT_MIXINS = Collections.unmodifiableList(Arrays.asList(
+            "AccessShaderGroup",
+            "AccessSoundHandler",
+            "MixinFontRenderer",
+            "MixinGuiChat",
+            "MixinGuiNewChat",
+            "MixinGuiOptionsRowList",
+            "MixinGuiScreen",
+            "MixinGuiScrollingList",
+            "MixinGuiSlot",
+            "MixinGuiTextField",
+            "MixinInventoryEffectRenderer",
+            "MixinMinecraft",
+            "MixinScaledResolution"
+    ));
 
     @Override
     public String getMixinConfig() {
@@ -41,6 +59,9 @@ public final class ModernUIPlugin implements IFMLLoadingPlugin, IEarlyMixinLoade
 
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
+        if (FMLLaunchHandler.side().isClient()) {
+            return CLIENT_MIXINS;
+        }
         return Collections.emptyList();
     }
 
