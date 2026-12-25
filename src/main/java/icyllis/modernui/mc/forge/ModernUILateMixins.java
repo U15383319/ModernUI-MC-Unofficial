@@ -54,6 +54,10 @@ public final class ModernUILateMixins implements ILateMixinLoader {
         if ((hasNEI || hasCCC) && cl.getResource("codechicken/lib/gui/GuiDraw.class") != null) {
             mixins.add("MixinGuiDraw");
         }
+        if (loadedMods.contains("modularui2")
+                && cl.getResource("com/cleanroommc/modularui/drawable/GuiDraw.class") != null) {
+            mixins.add("MixinModularUI2GuiDraw");
+        }
         if (!mixins.isEmpty()) {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Enabled late compatibility mixins: {}", mixins);
         }

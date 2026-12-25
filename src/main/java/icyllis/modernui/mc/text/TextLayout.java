@@ -31,6 +31,7 @@ public final class TextLayout {
     public static final int UNDERLINE = 1 << 7;
     public static final int STRIKETHROUGH = 1 << 8;
     public static final int OBFUSCATED = 1 << 9;
+    public static final int COLOR_RGB = 1 << 10;
 
     public static final int INVISIBLE_GLYPH = 0xFFFE;
 
@@ -40,6 +41,7 @@ public final class TextLayout {
     final int[] mFontIndices;
     final int[] mGlyphCodes;
     final int[] mFlags;
+    final int[] mRgbColors;
     final float[] mPositions;
     final float[] mGlyphAdvances;
 
@@ -51,7 +53,7 @@ public final class TextLayout {
     long mLastAccess;
 
     TextLayout(float advance, float[] charAdvances, int glyphCount,
-               int[] fontIndices, int[] glyphCodes, int[] flags,
+               int[] fontIndices, int[] glyphCodes, int[] flags, int[] rgbColors,
                float[] positions, float[] glyphAdvances) {
         mAdvance = advance;
         mCharAdvances = charAdvances;
@@ -59,6 +61,7 @@ public final class TextLayout {
         mFontIndices = fontIndices;
         mGlyphCodes = glyphCodes;
         mFlags = flags;
+        mRgbColors = rgbColors;
         mPositions = positions;
         mGlyphAdvances = glyphAdvances;
         for (int i = 0; i < glyphCount; i++) {

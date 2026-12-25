@@ -18,6 +18,7 @@
 
 package icyllis.modernui.mc.client;
 
+import icyllis.modernui.mc.text.TextLayoutEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
@@ -275,7 +276,26 @@ public final class TooltipRenderer implements ScrollController.IListener {
         for (int i = 0; i < len; i++) {
             char c = text.charAt(i);
             if (c == '\u00a7' && i + 1 < len) {
-                char code = Character.toLowerCase(text.charAt(++i));
+                char code = Character.toLowerCase(text.charAt(i + 1));
+                int extLen = TextLayoutEngine.extendedFormatLength(text, i);
+                if (extLen > 0) {
+                    if (code == 'x') {
+                        current = TextLayoutEngine.parseSectionX(text, i);
+                    } else if (code == 'g') {
+                        int c0 = TextLayoutEngine.parseSectionX(text, i + 2);
+                        int c1 = TextLayoutEngine.parseSectionX(text, i + 16);
+                        if (c0 >= 0 && colors.size() < 16) {
+                            colors.add(c0);
+                        }
+                        if (c1 >= 0 && colors.size() < 16) {
+                            colors.add(c1);
+                        }
+                        current = c0;
+                    }
+                    i += extLen - 1;
+                    continue;
+                }
+                i++;
                 int idx = "0123456789abcdef".indexOf(code);
                 if (idx >= 0) {
                     current = FORMATTING_COLORS[idx];
@@ -300,7 +320,19 @@ public final class TooltipRenderer implements ScrollController.IListener {
         for (int i = 0; i < len; i++) {
             char c = line.charAt(i);
             if (c == '\u00a7' && i + 1 < len) {
-                char code = Character.toLowerCase(line.charAt(++i));
+                char code = Character.toLowerCase(line.charAt(i + 1));
+                int extLen = TextLayoutEngine.extendedFormatLength(line, i);
+                if (extLen > 0) {
+                    if (code == 'x') {
+                        currentColor = 0x1000000 | TextLayoutEngine.parseSectionX(line, i);
+                        currentFormat = 0;
+                    } else if (code == 'g') {
+                        return -1;
+                    }
+                    i += extLen - 1;
+                    continue;
+                }
+                i++;
                 int colorIdx = "0123456789abcdef".indexOf(code);
                 if (colorIdx >= 0) {
                     currentColor = colorIdx;
@@ -320,7 +352,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
                     currentFormat = 0;
                 }
             } else if (!Character.isWhitespace(c)) {
-                int style = (currentFormat << 4) | currentColor;
+                int style = (currentFormat << 25) | (currentColor & 0x1FFFFFF);
                 if (seenStyle == -1) {
                     seenStyle = style;
                 } else if (seenStyle != style) {
@@ -339,7 +371,8 @@ public final class TooltipRenderer implements ScrollController.IListener {
         for (int i = 0; i < len; i++) {
             char c = line.charAt(i);
             if (c == '\u00a7' && i + 1 < len) {
-                i++;
+                int extLen = TextLayoutEngine.extendedFormatLength(line, i);
+                i += extLen > 0 ? extLen - 1 : 1;
             } else if (!Character.isWhitespace(c)) {
                 return false;
             }
@@ -716,6 +749,41 @@ public final class TooltipRenderer implements ScrollController.IListener {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         RenderHelper.enableStandardItemLighting();
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+    }
+
+    /**
+     * Draws only the Modern UI tooltip background, rounded SDF border, and drop shadow for
+     * external rich-tooltip frameworks (such as ModularUI2) that render their own rich content.
+     */
+    public void drawExternalBackground(@Nullable ItemStack stack,
+                                       @Nullable List<String> lines,
+                                       int x, int y,
+                                       int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        mDraw = true;
+        final boolean primaryDraw = (mNumDrawsInThisFrame == 0);
+        mNumDrawsInThisFrame++;
+
+        String title = "";
+        if (lines != null && !lines.isEmpty() && lines.get(0) != null) {
+            title = lines.get(0);
+        }
+        if (!primaryDraw) {
+            computeWorkingColor(stack, title);
+        } else if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
+            mLastSeenItem = stack;
+            mLastSeenTitle = title;
+            computeWorkingColor(stack, title);
+        }
+        if (sBorderColorCycle > 0) {
+            updateBorderColor();
+        }
+        if (!sRoundedShapes || !drawRoundedBackground(x, y, width, height)) {
+            drawVanillaBackground(x, y, width, height);
+        }
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     private boolean drawRoundedBackground(float tooltipX, float tooltipY,

@@ -248,12 +248,44 @@ public final class DevSelfTest {
         ItemStack egg = new ItemStack(Blocks.dragon_egg);
         List<String> eggLines = Arrays.asList(
                 "\u00a7dDragon Egg",
-                "\u00a77Spectrum Rainbow Border");
+                "\u00a7g\u00a7x\u00a73\u00a78\u00a7b\u00a7d\u00a7f\u00a78\u00a7x\u00a7f\u00a74\u00a77\u00a72\u00a7b\u00a76GTNH Gradient Text",
+                "\u00a7x\u00a7f\u00a7f\u00a79\u00a7e\u00a74\u00a74True 24-bit RGB");
         TooltipRenderer.INSTANCE.drawTooltip(
                 egg, eggLines, event.gui.width / 2 + 20, 28, event.gui.width, event.gui.height, 220,
                 Minecraft.getMinecraft().fontRenderer);
 
         drawCompatNeiTooltipIfPresent(event.gui);
+        drawCompatMui2TooltipIfPresent(event.gui);
+    }
+
+    private static void drawCompatMui2TooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> mui2GuiDraw = Class.forName("com.cleanroommc.modularui.drawable.GuiDraw");
+            Class<?> richTooltip = Class.forName("com.cleanroommc.modularui.screen.RichTooltip");
+            Method drawBg = mui2GuiDraw.getMethod("drawTooltipBackground",
+                    ItemStack.class, List.class, int.class, int.class, int.class, int.class, richTooltip);
+            ItemStack emerald = new ItemStack(Items.emerald);
+            List<String> lines = Arrays.asList(
+                    "\u00a7x\u00a73\u00a74\u00a7d\u00a73\u00a79\u00a79ModularUI2 RichTooltip",
+                    "\u00a77Styled via MixinModularUI2GuiDraw");
+            int boxX = gui.width / 2 + 24;
+            int boxY = gui.height - 62;
+            net.minecraft.client.gui.FontRenderer fr = Minecraft.getMinecraft().fontRenderer;
+            int w = Math.max(fr.getStringWidth(lines.get(0)), fr.getStringWidth(lines.get(1)));
+            int h = 18;
+            org.lwjgl.opengl.GL11.glPushMatrix();
+            org.lwjgl.opengl.GL11.glTranslatef(0.0f, 0.0f, 300.0f);
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
+            drawBg.invoke(null, emerald, lines, boxX, boxY, w, h, null);
+            fr.drawStringWithShadow(lines.get(0), boxX, boxY, -1);
+            fr.drawStringWithShadow(lines.get(1), boxX, boxY + 10, -1);
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
+            org.lwjgl.opengl.GL11.glPopMatrix();
+        } catch (ClassNotFoundException ignored) {
+            // ModularUI2 not loaded in this test run
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test ModularUI2 tooltip failed", t);
+        }
     }
 
     private static void drawCompatNeiTooltipIfPresent(GuiScreen gui) {

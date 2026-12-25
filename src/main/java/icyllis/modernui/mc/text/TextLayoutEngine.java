@@ -286,17 +286,27 @@ public final class TextLayoutEngine {
         int[] fontIndices = new int[16];
         int[] glyphCodes = new int[16];
         int[] flags = new int[16];
+        int[] rgbColors;
         float[] positions = new float[16];
         float[] advances = new float[16];
 
-        void add(int fontIndex, int glyphCode, int flag, float position, float advance) {
+        void add(int fontIndex, int glyphCode, int flag, int rgb, float position, float advance) {
             if (count == glyphCodes.length) {
                 int n = count << 1;
                 fontIndices = Arrays.copyOf(fontIndices, n);
                 glyphCodes = Arrays.copyOf(glyphCodes, n);
                 flags = Arrays.copyOf(flags, n);
+                if (rgbColors != null) {
+                    rgbColors = Arrays.copyOf(rgbColors, n);
+                }
                 positions = Arrays.copyOf(positions, n);
                 advances = Arrays.copyOf(advances, n);
+            }
+            if ((flag & TextLayout.COLOR_RGB) != 0) {
+                if (rgbColors == null) {
+                    rgbColors = new int[glyphCodes.length];
+                }
+                rgbColors[count] = rgb;
             }
             fontIndices[count] = fontIndex;
             glyphCodes[count] = glyphCode;
@@ -304,6 +314,88 @@ public final class TextLayoutEngine {
             positions[count] = position;
             advances[count] = advance;
             count++;
+        }
+    }
+
+    /**
+     * Parses a GTNH / Spigot 24-bit RGB sequence {@code §x§R§R§G§G§B§B} starting at {@code pos},
+     * returning {@code 0x00RRGGBB} or {@code -1} if invalid.
+     */
+    public static int parseSectionX(@Nonnull CharSequence text, int pos) {
+        if (pos + 14 > text.length() || text.charAt(pos) != '\u00a7') {
+            return -1;
+        }
+        char x = text.charAt(pos + 1);
+        if (x != 'x' && x != 'X') {
+            return -1;
+        }
+        int rgb = 0;
+        for (int k = 0; k < 6; k++) {
+            int idx = pos + 2 + k * 2;
+            if (text.charAt(idx) != '\u00a7') {
+                return -1;
+            }
+            int nibble = Character.digit(text.charAt(idx + 1), 16);
+            if (nibble < 0) {
+                return -1;
+            }
+            rgb = (rgb << 4) | nibble;
+        }
+        return rgb;
+    }
+
+    /**
+     * Returns the length of an extended GTNH/Hodgepodge/Angelica formatting sequence starting at
+     * {@code pos} ({@code text.charAt(pos) == '§'}), or {@code 0} if not an extended code.
+     */
+    public static int extendedFormatLength(@Nonnull CharSequence text, int pos) {
+        final int len = text.length();
+        if (pos + 1 >= len || text.charAt(pos) != '\u00a7') {
+            return 0;
+        }
+        char next = Character.toLowerCase(text.charAt(pos + 1));
+        if (next == 'x' && parseSectionX(text, pos) >= 0) {
+            return 14;
+        }
+        if (next == 'g' && pos + 30 <= len
+                && parseSectionX(text, pos + 2) >= 0
+                && parseSectionX(text, pos + 16) >= 0) {
+            return 30;
+        }
+        if (next == 'u') {
+            if (pos + 16 <= len && parseSectionX(text, pos + 2) >= 0) {
+                return 16;
+            }
+            if (pos + 4 <= len && text.charAt(pos + 2) == '\u00a7'
+                    && Character.digit(text.charAt(pos + 3), 16) >= 0) {
+                return 4;
+            }
+            return 2;
+        }
+        if (next == 'q' || next == 'z' || next == 'v') {
+            return 2;
+        }
+        return 0;
+    }
+
+    private static void applyGradientSpan(int[] rgbColors, int start, int end, int c0, int c1) {
+        int span = end - start;
+        if (span <= 0) {
+            return;
+        }
+        if (span == 1) {
+            rgbColors[start] = c0;
+            return;
+        }
+        int r0 = (c0 >> 16) & 0xFF, g0 = (c0 >> 8) & 0xFF, b0 = c0 & 0xFF;
+        int r1 = (c1 >> 16) & 0xFF, g1 = (c1 >> 8) & 0xFF, b1 = c1 & 0xFF;
+        float inv = 1.0f / (span - 1);
+        for (int idx = 0; idx < span; idx++) {
+            float t = idx * inv;
+            int r = Math.round(r0 + (r1 - r0) * t);
+            int g = Math.round(g0 + (g1 - g0) * t);
+            int b = Math.round(b0 + (b1 - b0) * t);
+            rgbColors[start + idx] = (r << 16) | (g << 8) | b;
         }
     }
 
@@ -315,13 +407,51 @@ public final class TextLayoutEngine {
         final char[] plain = new char[len];
         final int[] toOrig = new int[len];
         final int[] styles = new int[len];
+        int[] plainRgb = null;
         int n = 0;
         int style = TextLayout.COLOR_DEFAULT;
+        int currentRgb = 0;
+        boolean inGradient = false;
+        int gradStartRgb = 0;
+        int gradEndRgb = 0;
+        int gradPlainStart = 0;
         for (int i = 0; i < len; i++) {
             char c = text.charAt(i);
             if (c == '\u00a7' && i + 1 < len) {
-                int code = FORMATTING_CODES.indexOf(Character.toLowerCase(text.charAt(i + 1)));
+                char next = Character.toLowerCase(text.charAt(i + 1));
+                int extLen = extendedFormatLength(text, i);
+                if (extLen > 0) {
+                    if (next == 'x') {
+                        if (inGradient) {
+                            applyGradientSpan(plainRgb, gradPlainStart, n, gradStartRgb, gradEndRgb);
+                            inGradient = false;
+                        }
+                        currentRgb = parseSectionX(text, i);
+                        style = TextLayout.COLOR_DEFAULT | TextLayout.COLOR_RGB;
+                    } else if (next == 'g') {
+                        if (inGradient) {
+                            applyGradientSpan(plainRgb, gradPlainStart, n, gradStartRgb, gradEndRgb);
+                        }
+                        gradStartRgb = parseSectionX(text, i + 2);
+                        gradEndRgb = parseSectionX(text, i + 16);
+                        gradPlainStart = n;
+                        inGradient = true;
+                        currentRgb = gradStartRgb;
+                        style = TextLayout.COLOR_DEFAULT | TextLayout.COLOR_RGB;
+                        if (plainRgb == null) {
+                            plainRgb = new int[len];
+                        }
+                    }
+                    // §u (drop shadow color) and §q/§z/§v (effects) are safely consumed
+                    i += extLen - 1;
+                    continue;
+                }
+                int code = FORMATTING_CODES.indexOf(next);
                 if (code >= 0 && code < 16) {
+                    if (inGradient) {
+                        applyGradientSpan(plainRgb, gradPlainStart, n, gradStartRgb, gradEndRgb);
+                        inGradient = false;
+                    }
                     style = code;
                 } else if (code == 16) {
                     style |= TextLayout.OBFUSCATED;
@@ -334,6 +464,10 @@ public final class TextLayoutEngine {
                 } else if (code == 20) {
                     style |= TextLayout.ITALIC;
                 } else if (code == 21) {
+                    if (inGradient) {
+                        applyGradientSpan(plainRgb, gradPlainStart, n, gradStartRgb, gradEndRgb);
+                        inGradient = false;
+                    }
                     style = TextLayout.COLOR_DEFAULT;
                 }
                 i++;
@@ -345,14 +479,23 @@ public final class TextLayoutEngine {
             plain[n] = c;
             toOrig[n] = i;
             styles[n] = style;
+            if ((style & TextLayout.COLOR_RGB) != 0) {
+                if (plainRgb == null) {
+                    plainRgb = new int[len];
+                }
+                plainRgb[n] = currentRgb;
+            }
             n++;
+        }
+        if (inGradient) {
+            applyGradientSpan(plainRgb, gradPlainStart, n, gradStartRgb, gradEndRgb);
         }
 
         final GlyphList glyphs = new GlyphList();
         float pen = 0;
         if (n > 0) {
             if (!Bidi.requiresBidi(plain, 0, n)) {
-                pen = layoutRun(strike, plain, 0, n, false, styles, toOrig, charAdvances, glyphs, pen);
+                pen = layoutRun(strike, plain, 0, n, false, styles, plainRgb, toOrig, charAdvances, glyphs, pen);
             } else {
                 Bidi bidi = new Bidi(plain, 0, null, 0, n, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT);
                 int runCount = bidi.getRunCount();
@@ -367,7 +510,7 @@ public final class TextLayoutEngine {
                     int r = runs[i];
                     pen = layoutRun(strike, plain, bidi.getRunStart(r), bidi.getRunLimit(r),
                             (bidi.getRunLevel(r) & 1) != 0,
-                            styles, toOrig, charAdvances, glyphs, pen);
+                            styles, plainRgb, toOrig, charAdvances, glyphs, pen);
                 }
             }
         }
@@ -381,12 +524,12 @@ public final class TextLayoutEngine {
             glyphs.advances[i] *= invRes;
         }
         return new TextLayout(pen * invRes, charAdvances, glyphs.count,
-                glyphs.fontIndices, glyphs.glyphCodes, glyphs.flags,
+                glyphs.fontIndices, glyphs.glyphCodes, glyphs.flags, glyphs.rgbColors,
                 glyphs.positions, glyphs.advances);
     }
 
     private float layoutRun(Strike strike, char[] plain, int start, int limit, boolean rtl,
-                            int[] styles, int[] toOrig, float[] charAdvances,
+                            int[] styles, @Nullable int[] plainRgb, int[] toOrig, float[] charAdvances,
                             GlyphList glyphs, float pen) {
         final FontCollection fonts = mFontCollection;
         final EmojiData emojis = sEmoji ? EmojiData.getInstance() : null;
@@ -464,7 +607,8 @@ public final class TextLayoutEngine {
             final int fontIndex = seg[2];
             if (fontIndex == EMOJI_FONT) {
                 charAdvances[toOrig[segBegin]] += strike.emojiAdvance;
-                glyphs.add(EMOJI_FONT, seg[3], styles[segBegin], pen, strike.emojiAdvance);
+                int rgb = plainRgb != null ? plainRgb[segBegin] : 0;
+                glyphs.add(EMOJI_FONT, seg[3], styles[segBegin], rgb, pen, strike.emojiAdvance);
                 pen += strike.emojiAdvance;
                 continue;
             }
@@ -479,7 +623,8 @@ public final class TextLayoutEngine {
                 }
                 float advDev = advGui * (sBaseFontSize / DEFAULT_BASE_FONT_SIZE) * strike.res;
                 charAdvances[toOrig[segBegin]] += advDev;
-                glyphs.add(BITMAP_FONT, cp, styles[segBegin], pen, advDev);
+                int rgb = plainRgb != null ? plainRgb[segBegin] : 0;
+                glyphs.add(BITMAP_FONT, cp, styles[segBegin], rgb, pen, advDev);
                 pen += advDev;
                 continue;
             }
@@ -495,7 +640,8 @@ public final class TextLayoutEngine {
                 float x = (float) vector.getGlyphPosition(g).getX();
                 float advance = vector.getGlyphMetrics(g).getAdvanceX();
                 charAdvances[toOrig[charIndex]] += advance;
-                glyphs.add(fontIndex, vector.getGlyphCode(g), styles[charIndex], pen + x, advance);
+                int rgb = plainRgb != null ? plainRgb[charIndex] : 0;
+                glyphs.add(fontIndex, vector.getGlyphCode(g), styles[charIndex], rgb, pen + x, advance);
             }
             pen += (float) vector.getGlyphPosition(numGlyphs).getX();
         }
@@ -708,6 +854,14 @@ public final class TextLayoutEngine {
             float cr = r, cg = g, cb = b;
             if (emoji) {
                 cr = cg = cb = 1.0f;
+            } else if ((flags & TextLayout.COLOR_RGB) != 0 && layout.mRgbColors != null) {
+                int color = layout.mRgbColors[i];
+                if (shadow) {
+                    color = (color & 0xFCFCFC) >> 2;
+                }
+                cr = (color >> 16 & 0xFF) / 255.0f;
+                cg = (color >> 8 & 0xFF) / 255.0f;
+                cb = (color & 0xFF) / 255.0f;
             } else if (colorIndex < 16) {
                 int color = colorCode[shadow ? colorIndex + 16 : colorIndex];
                 cr = (color >> 16 & 0xFF) / 255.0f;
@@ -747,7 +901,15 @@ public final class TextLayoutEngine {
                 }
                 final int colorIndex = flags & TextLayout.COLOR_MASK;
                 float cr = r, cg = g, cb = b;
-                if (colorIndex < 16) {
+                if ((flags & TextLayout.COLOR_RGB) != 0 && layout.mRgbColors != null) {
+                    int color = layout.mRgbColors[i];
+                    if (shadow) {
+                        color = (color & 0xFCFCFC) >> 2;
+                    }
+                    cr = (color >> 16 & 0xFF) / 255.0f;
+                    cg = (color >> 8 & 0xFF) / 255.0f;
+                    cb = (color & 0xFF) / 255.0f;
+                } else if (colorIndex < 16) {
                     int color = colorCode[shadow ? colorIndex + 16 : colorIndex];
                     cr = (color >> 16 & 0xFF) / 255.0f;
                     cg = (color >> 8 & 0xFF) / 255.0f;
