@@ -302,6 +302,10 @@ public final class SettingsSpec {
                         DEF_TEXT.antiAliasing, () -> x.antiAliasing, v -> x.antiAliasing = v))
                 .add(new BoolItem("modernui.config.text.autoHinting",
                         DEF_TEXT.autoHinting, () -> x.autoHinting, v -> x.autoHinting = v))
+                .add(new BoolItem("modernui.config.text.computeDeviceFontSize",
+                        DEF_TEXT.computeDeviceFontSize, () -> x.computeDeviceFontSize, v -> x.computeDeviceFontSize = v))
+                .add(new BoolItem("modernui.config.text.allowShadow",
+                        DEF_TEXT.allowShadow, () -> x.allowShadow, v -> x.allowShadow = v))
                 .add(new Category("modernui.center.category.textLayout"))
                 .add(new EnumItem<>("modernui.config.text.defaultFontBehavior",
                         ModernUIConfig.DefaultFontBehavior.values(),

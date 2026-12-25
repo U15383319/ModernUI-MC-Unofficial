@@ -841,8 +841,8 @@ public class PreferencesFragment extends Fragment {
                     .setOnChanged(mOnConfigChanged).create(renderCat);
 
             new BooleanOption(context, "modernui.center.text.computeDeviceFontSize",
-                    () -> ex.computeDeviceFontSize, v -> ex.computeDeviceFontSize = v)
-                    .setDefaultValue(DEF_TEXT_EX.computeDeviceFontSize)
+                    () -> x.computeDeviceFontSize, v -> x.computeDeviceFontSize = v)
+                    .setDefaultValue(DEF_TEXT.computeDeviceFontSize)
                     .setOnChanged(mOnConfigChanged).create(renderCat);
 
             new BooleanOption(context, "modernui.center.text.allowSdfTextIn2D",
@@ -861,8 +861,8 @@ public class PreferencesFragment extends Fragment {
                     .setOnChanged(mOnConfigChanged).create(renderCat, 2);
 
             new BooleanOption(context, "modernui.center.text.allowShadow",
-                    () -> ex.allowShadow, v -> ex.allowShadow = v)
-                    .setDefaultValue(DEF_TEXT_EX.allowShadow)
+                    () -> x.allowShadow, v -> x.allowShadow = v)
+                    .setDefaultValue(DEF_TEXT.allowShadow)
                     .setOnChanged(mOnConfigChanged).create(renderCat);
 
             new FloatOption(context, "modernui.center.text.shadowOffset",

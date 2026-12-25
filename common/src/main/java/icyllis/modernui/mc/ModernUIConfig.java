@@ -378,6 +378,14 @@ public final class ModernUIConfig {
         @Config.Comment("Horizontal offset in GUI pixels for resource-pack bitmap glyphs.")
         @Config.RangeDouble(min = -2.0, max = 2.0)
         public double bitmapOffset = 0.5;
+
+        @Config.LangKey("modernui.config.text.allowShadow")
+        @Config.Comment("Allow text renderer to drop shadow; disable to improve performance.")
+        public boolean allowShadow = true;
+
+        @Config.LangKey("modernui.config.text.computeDeviceFontSize")
+        @Config.Comment("Rasterize uniformly scaled 2D GUI text at its exact device pixel size for sharp scaled labels.")
+        public boolean computeDeviceFontSize = true;
     }
 
     /**
@@ -454,6 +462,8 @@ public final class ModernUIConfig {
         TextLayoutEngine.sDefaultFontBehavior = fontBehavior;
         TextLayoutEngine.sDefaultFontRuleSet = x.defaultFontRuleSet != null ? x.defaultFontRuleSet.clone() : new String[0];
         TextLayoutEngine.sBitmapOffset = (float) x.bitmapOffset;
+        TextLayoutEngine.sAllowShadow = x.allowShadow;
+        TextLayoutEngine.sComputeDeviceFontSize = x.computeDeviceFontSize;
         TextLayoutEngine.INSTANCE.updateBitmapRuleSet(TextLayoutEngine.sDefaultFontRuleSet);
         // only reload fonts when text config changed
         String signature = x.enable + "|" + x.firstFontFamily + "|" + String.join(",", x.fallbackFontFamilyList) +

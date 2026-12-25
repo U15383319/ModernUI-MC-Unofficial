@@ -218,14 +218,6 @@ public final class ModernUIFrameworkConfig {
 
     public static final class TextEngineConfig {
 
-        @Config.LangKey("modernui.center.text.allowShadow")
-        @Config.Comment("Allow text renderer to drop shadow; disable to improve performance.")
-        public boolean allowShadow = true;
-
-        @Config.LangKey("modernui.center.text.computeDeviceFontSize")
-        @Config.Comment("Compute exact device font size for uniformly scaled 2D GUI text.")
-        public boolean computeDeviceFontSize = true;
-
         @Config.LangKey("modernui.center.text.allowSdfTextIn2D")
         @Config.Comment("Allow using SDF text shaders for scaled or rotated 2D text.")
         public boolean allowSdfTextIn2D = true;
@@ -378,8 +370,8 @@ public final class ModernUIFrameworkConfig {
                 || ModernTextEngine.sLineBreakStyle != newLb
                 || ModernTextEngine.sLineBreakWordStyle != newLw;
 
-        ModernTextEngine.sAllowShadow = t.allowShadow;
-        ModernTextEngine.sComputeDeviceFontSize = t.computeDeviceFontSize;
+        ModernTextEngine.sAllowShadow = commonText.allowShadow;
+        ModernTextEngine.sComputeDeviceFontSize = commonText.computeDeviceFontSize;
         ModernTextEngine.sAllowSdfTextIn2D = t.allowSdfTextIn2D;
         ModernTextEngine.sUseTextShadersInWorld = t.useTextShadersInWorld;
         ModernTextEngine.sMinPixelDensityForSdf = Math.max(2, Math.min(8, t.minPixelDensityForSdf));

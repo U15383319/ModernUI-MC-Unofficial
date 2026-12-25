@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.WorldVertexBufferUploader;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import javax.annotation.Nonnull;
@@ -35,6 +36,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.font.LineMetrics;
 import java.io.File;
+import java.nio.FloatBuffer;
 import java.text.Bidi;
 import java.text.BreakIterator;
 import java.util.ArrayList;
@@ -77,6 +79,8 @@ public final class TextLayoutEngine {
     public static volatile int sCacheLifespan = 6; // seconds
 
     public static volatile boolean sEmoji = true;
+    public static volatile boolean sAllowShadow = true;
+    public static volatile boolean sComputeDeviceFontSize = true;
     public static volatile int sDefaultFontBehavior = VanillaBitmapFont.BEHAVIOR_IGNORE_ALL;
     public static volatile String[] sDefaultFontRuleSet = new String[0];
     public static volatile float sBitmapOffset = 0.5f;
@@ -160,6 +164,7 @@ public final class TextLayoutEngine {
 
     private final BufferBuilder mBuffer = new BufferBuilder(2048);
     private final WorldVertexBufferUploader mUploader = new WorldVertexBufferUploader();
+    private final FloatBuffer mModelViewBuf = BufferUtils.createFloatBuffer(16);
 
     private TextLayoutEngine() {
     }
@@ -612,7 +617,43 @@ public final class TextLayoutEngine {
             return backend.drawText(text, x, y, r, g, b, a, shadow, colorCode);
         }
         ensureInitialized();
-        return drawText(mDefaultStrike, text, x, y, r, g, b, a, shadow, colorCode);
+        Strike strike = mDefaultStrike;
+        if (sComputeDeviceFontSize) {
+            float scale = detectUniform2DScale();
+            if (scale > 0.0f && Math.abs(scale - 1.0f) > 0.05f) {
+                strike = getStrike(mResLevel * scale);
+            }
+        }
+        if (shadow && !sAllowShadow) {
+            return lookup(strike, text).mAdvance;
+        }
+        return drawText(strike, text, x, y, r, g, b, a, shadow, colorCode);
+    }
+
+    /**
+     * Detects a pure uniform 2D scale in the current OpenGL model-view matrix so scaled GUI text
+     * (e.g. 0.75x small labels or 2x titles) is rasterized at its true device pixel size.
+     *
+     * @return the uniform scale factor in (0.25, 4.0), or 0 if not a uniform 2D scale
+     */
+    private float detectUniform2DScale() {
+        mModelViewBuf.clear();
+        GlStateManager.getFloat(GL11.GL_MODELVIEW_MATRIX, mModelViewBuf);
+        float m00 = mModelViewBuf.get(0);
+        float m10 = mModelViewBuf.get(1);
+        float m20 = mModelViewBuf.get(2);
+        float m01 = mModelViewBuf.get(4);
+        float m11 = mModelViewBuf.get(5);
+        float m21 = mModelViewBuf.get(6);
+        // Must have no rotation/shear/3D tilt in X/Y basis vectors
+        if (Math.abs(m10) > 1e-3f || Math.abs(m20) > 1e-3f
+                || Math.abs(m01) > 1e-3f || Math.abs(m21) > 1e-3f) {
+            return 0.0f;
+        }
+        if (m00 <= 0.25f || m00 >= 4.0f || Math.abs(m00 - m11) > 1e-3f) {
+            return 0.0f;
+        }
+        return m00;
     }
 
     /**
