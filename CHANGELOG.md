@@ -2,9 +2,10 @@
 
 All notable changes to **Modern UI: Rewind** (Minecraft 1.12.2) are documented in this file.
 
-## [1.0.1] - 2026-12-25
+## [1.0.1] (Forge Release / Cleanroom Beta) - 2026-12-25
 
 ### Improvements & Bug Fixes
+- **Oracle JDK 8 Font Scaling & Bundled Font Lookup Fix**: Automatically detects and compensates Oracle JDK 8's proprietary T2K rasterizer bug that rendered `unitsPerEm=2048` CFF `.otf` fonts (`Inter Frozen Medium`) at `2.048x` size while keeping FreeType-based JVMs (OpenJDK / Azul / JDK 25) at `1.0x`. Cached real `Font.createFont(...)` instances per style slot so `Source Han Sans CN Medium` no longer falls back to `Dialog.plain` on Java 8 and `Inter Frozen Medium Italic` renders true italics.
 - **Resource-Pack Bitmap Font Mixing (Forge & Cleanroom)**: Promoted `VanillaBitmapFont`, `defaultFontBehavior` (`IGNORE_ALL`, `KEEP_ASCII`, `KEEP_OTHER`, `KEEP_ALL`, `ONLY_INCLUDE`), `defaultFontRuleSet` (regex rules), and `bitmapOffset` to `common`, giving the Forge Java 8 edition full support for resource-pack pixel icons and PUA bitmap glyphs with automatic reload on resource pack changes.
 - **Chat Emoji `:shortcode:` Autocomplete Popup**: Added `ChatEmojiCompleter` in `GuiChat` with live color-emoji candidates, Up/Down/Tab/Enter/Esc keyboard navigation, and mouse click/wheel support.
 - **AppleSkin In-Tooltip Integration**: Added optional reflection-based `AppleSkinIntegration` (`appleSkinIntegration`, enabled by default) to draw hunger and saturation icons directly inside Modern UI's rounded tooltip frame (matching Minecraft 1.17+ UX) while suppressing AppleSkin's detached external box.
