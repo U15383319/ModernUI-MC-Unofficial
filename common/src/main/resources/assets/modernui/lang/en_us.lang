@@ -319,3 +319,5 @@ modernui.config.text.defaultFontRuleSet=Default Font Rule Set
 modernui.config.text.defaultFontRuleSet.tooltip=Regex rules used when Default Font Behavior is ONLY_INCLUDE (matches bitmap texture paths like unicode_page_e0 or code points like U+E000).
 modernui.config.text.bitmapOffset=Bitmap Glyph Offset
 modernui.config.text.bitmapOffset.tooltip=Horizontal offset in GUI pixels for resource-pack bitmap glyphs.
+modernui.config.tooltip.appleSkinIntegration=AppleSkin In-Tooltip Integration
+modernui.config.tooltip.appleSkinIntegration.tooltip=Render AppleSkin food hunger and saturation icons directly inside Modern UI's rounded tooltip frame instead of an external box.

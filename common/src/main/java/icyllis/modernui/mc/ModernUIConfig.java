@@ -18,6 +18,7 @@
 
 package icyllis.modernui.mc;
 
+import icyllis.modernui.mc.client.AppleSkinIntegration;
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.GuiScaleSlider;
@@ -226,6 +227,10 @@ public final class ModernUIConfig {
         @Config.Comment("Amount to scroll a tall tooltip when pressing Up/Down arrow keys. (0 = OFF)")
         @Config.RangeInt(min = 0, max = 180)
         public int arrowScrollFactor = 60;
+
+        @Config.LangKey("modernui.config.tooltip.appleSkinIntegration")
+        @Config.Comment("Render AppleSkin food hunger and saturation icons inside Modern UI tooltips instead of an external box.")
+        public boolean appleSkinIntegration = true;
     }
 
     public static final class General {
@@ -418,6 +423,8 @@ public final class ModernUIConfig {
         TooltipRenderer.sShadowAlpha = (float) t.shadowOpacity;
         TooltipRenderer.sAdaptiveColors = t.adaptiveColors;
         TooltipRenderer.sArrowScrollFactor = Math.max(0, Math.min(t.arrowScrollFactor, 180));
+        AppleSkinIntegration.sEnabled = t.appleSkinIntegration;
+        AppleSkinIntegration.syncEventBusHook();
 
         final General g = GENERAL;
         ClientEventHandler.sDing = g.ding;

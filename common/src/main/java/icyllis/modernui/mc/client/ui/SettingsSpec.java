@@ -263,6 +263,8 @@ public final class SettingsSpec {
                         DEF_TOOLTIP.titleBreak, () -> t.titleBreak, v -> t.titleBreak = v))
                 .add(new BoolItem("modernui.config.tooltip.exactPositioning",
                         DEF_TOOLTIP.exactPositioning, () -> t.exactPositioning, v -> t.exactPositioning = v))
+                .add(new BoolItem("modernui.config.tooltip.appleSkinIntegration",
+                        DEF_TOOLTIP.appleSkinIntegration, () -> t.appleSkinIntegration, v -> t.appleSkinIntegration = v))
                 .add(new IntItem("modernui.config.tooltip.arrowScrollFactor", 0, 180, 5,
                         DEF_TOOLTIP.arrowScrollFactor, () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v))
                 .add(new Category("modernui.center.category.tooltipColors"))

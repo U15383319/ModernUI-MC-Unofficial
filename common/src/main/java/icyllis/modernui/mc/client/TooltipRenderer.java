@@ -535,6 +535,22 @@ public final class TooltipRenderer implements ScrollController.IListener {
             }
         }
 
+        // Optional AppleSkin in-tooltip integration: embed food icons inside the rounded tooltip frame
+        final AppleSkinIntegration.FoodTooltipData foodData = AppleSkinIntegration.measure(stack, font);
+        final int foodOffsetY;
+        if (foodData != null) {
+            foodOffsetY = tooltipHeight;
+            tooltipHeight += foodData.height;
+            if (foodData.width > tooltipTextWidth) {
+                tooltipTextWidth = foodData.width;
+                if (tooltipX + tooltipTextWidth + 4 > screenWidth) {
+                    tooltipX = Math.max(4, mouseX - 16 - tooltipTextWidth);
+                }
+            }
+        } else {
+            foodOffsetY = 0;
+        }
+
         if (tooltipY + tooltipHeight + 6 > screenHeight) {
             tooltipY = screenHeight - tooltipHeight - 6;
         }
@@ -638,6 +654,10 @@ public final class TooltipRenderer implements ScrollController.IListener {
                 lineY += TITLE_GAP;
             }
             lineY += LINE_HEIGHT;
+        }
+
+        if (foodData != null) {
+            AppleSkinIntegration.draw(foodData, tooltipX, tooltipY + foodOffsetY, font);
         }
 
         MinecraftForge.EVENT_BUS.post(new RenderTooltipEvent.PostText(stack, textLines,

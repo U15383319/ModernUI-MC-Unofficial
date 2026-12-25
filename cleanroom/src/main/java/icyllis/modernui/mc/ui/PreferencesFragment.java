@@ -689,6 +689,11 @@ public class PreferencesFragment extends Fragment {
                 .setDefaultValue(DEF_TOOLTIP.exactPositioning)
                 .setOnChanged(mOnConfigChanged).create(category);
 
+        new BooleanOption(context, "modernui.config.tooltip.appleSkinIntegration",
+                () -> t.appleSkinIntegration, v -> t.appleSkinIntegration = v)
+                .setDefaultValue(DEF_TOOLTIP.appleSkinIntegration)
+                .setOnChanged(mOnConfigChanged).create(category);
+
         new IntegerOption(context, "modernui.center.tooltip.arrowScrollFactor",
                 () -> t.arrowScrollFactor, v -> t.arrowScrollFactor = v)
                 .setRange(0, 180, 5)
