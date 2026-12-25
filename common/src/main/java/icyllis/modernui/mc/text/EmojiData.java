@@ -32,8 +32,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -80,7 +83,19 @@ public final class EmojiData {
     private final IntOpenHashSet mFirstCodePoints = new IntOpenHashSet();
     private int mMaxLength;
 
+    public static final class ShortcodeEntry {
+
+        public final String shortcode;
+        public final String sequence;
+
+        ShortcodeEntry(@Nonnull String shortcode, @Nonnull String sequence) {
+            this.shortcode = shortcode;
+            this.sequence = sequence;
+        }
+    }
+
     private final HashMap<String, String> mShortcodes = new HashMap<>();
+    private final List<ShortcodeEntry> mSortedShortcodes = new ArrayList<>();
 
     private EmojiData() {
     }
@@ -150,6 +165,16 @@ public final class EmojiData {
                         }
                     }
                 }
+                for (java.util.Map.Entry<String, String> e : mShortcodes.entrySet()) {
+                    mSortedShortcodes.add(new ShortcodeEntry(e.getKey(), e.getValue()));
+                }
+                Collections.sort(mSortedShortcodes, new Comparator<ShortcodeEntry>() {
+                    @Override
+                    public int compare(ShortcodeEntry a, ShortcodeEntry b) {
+                        int cmp = Integer.compare(a.shortcode.length(), b.shortcode.length());
+                        return cmp != 0 ? cmp : a.shortcode.compareTo(b.shortcode);
+                    }
+                });
             }
         }
         ModernUI.LOGGER.info(ModernUI.MARKER, "Loaded {} emoji sequences and {} shortcodes",
@@ -244,6 +269,35 @@ public final class EmojiData {
     @Nullable
     public String lookupShortcode(@Nonnull String shortcode) {
         return mShortcodes.get(shortcode);
+    }
+
+    /**
+     * Returns up to {@code maxResults} emoji shortcode suggestions matching the given prefix
+     * (prefix matches first, then substring matches, shortest first).
+     */
+    @Nonnull
+    public List<ShortcodeEntry> suggestShortcodes(@Nonnull String prefix, int maxResults) {
+        if (prefix.isEmpty() || maxResults <= 0 || mSortedShortcodes.isEmpty()) {
+            return Collections.emptyList();
+        }
+        final String lower = prefix.toLowerCase(Locale.ROOT);
+        List<ShortcodeEntry> result = new ArrayList<>(Math.min(maxResults, 16));
+        for (int i = 0; i < mSortedShortcodes.size() && result.size() < maxResults; i++) {
+            ShortcodeEntry entry = mSortedShortcodes.get(i);
+            if (entry.shortcode.toLowerCase(Locale.ROOT).startsWith(lower)) {
+                result.add(entry);
+            }
+        }
+        if (result.size() < maxResults) {
+            for (int i = 0; i < mSortedShortcodes.size() && result.size() < maxResults; i++) {
+                ShortcodeEntry entry = mSortedShortcodes.get(i);
+                String sc = entry.shortcode.toLowerCase(Locale.ROOT);
+                if (!sc.startsWith(lower) && sc.contains(lower)) {
+                    result.add(entry);
+                }
+            }
+        }
+        return result;
     }
 
     /**
