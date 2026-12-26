@@ -111,10 +111,13 @@ public final class ModernGlyphManager {
     private long mLastPurgeNanos;
 
     public ModernGlyphManager() {
-        allocateScratch();
+        // Defer scratch BufferedImage / native ByteBuffer allocation until the first glyph is rasterized.
     }
 
-    private void allocateScratch() {
+    private void ensureScratch() {
+        if (mImage != null && mGraphics != null && mImageBuffer != null) {
+            return;
+        }
         if (mGraphics != null) {
             mGraphics.dispose();
         }
@@ -124,6 +127,19 @@ public final class ModernGlyphManager {
         mImageData = new int[IMAGE_SIZE * IMAGE_SIZE];
         if (mImageBuffer == null) {
             mImageBuffer = MemoryUtil.memAlloc(IMAGE_SIZE * IMAGE_SIZE);
+        }
+    }
+
+    private void releaseScratch() {
+        if (mGraphics != null) {
+            mGraphics.dispose();
+            mGraphics = null;
+        }
+        mImage = null;
+        mImageData = null;
+        if (mImageBuffer != null) {
+            MemoryUtil.memFree(mImageBuffer);
+            mImageBuffer = null;
         }
     }
 
@@ -200,6 +216,7 @@ public final class ModernGlyphManager {
             glyph.width = (short) bounds.width;
             glyph.height = (short) bounds.height;
 
+            ensureScratch();
             Graphics2D g = mGraphics;
             g.setComposite(AlphaComposite.Clear);
             g.fillRect(0, 0, bw, bh);
@@ -431,6 +448,15 @@ public final class ModernGlyphManager {
             strike.fastCharMap.clear();
         }
         mFontTable.clear();
+    }
+
+    /**
+     * Releases all GPU atlases, cached strikes, and CPU/native scratch buffers when the
+     * Modern Text Engine is disabled.
+     */
+    public void shutdown() {
+        reload();
+        releaseScratch();
     }
 
     public void dumpInfo(@NonNull PrintWriter pw) {

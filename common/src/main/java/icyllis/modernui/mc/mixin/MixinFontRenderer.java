@@ -30,6 +30,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
+
 /**
  * Routes the rendering and measuring of {@code Minecraft.fontRenderer} to the Modern UI text engine.
  * Other instances (e.g. the enchanting table font and the Forge loading screen font) are unaffected.
@@ -124,6 +126,20 @@ public abstract class MixinFontRenderer {
     private void onSizeStringToWidth(String str, int wrapWidth, CallbackInfoReturnable<Integer> cir) {
         if (modernUI$isEngineActive()) {
             cir.setReturnValue(TextLayoutEngine.INSTANCE.sizeStringToWidth(str, wrapWidth));
+        }
+    }
+
+    @Inject(method = "listFormattedStringToWidth", at = @At("RETURN"), cancellable = true)
+    private void onListFormattedStringToWidth(String str, int wrapWidth,
+                                              CallbackInfoReturnable<List<String>> cir) {
+        if (modernUI$isEngineActive()) {
+            List<String> lines = cir.getReturnValue();
+            if (lines != null && lines.size() > 1) {
+                List<String> stripped = TextLayoutEngine.stripWrappedLineEndSpaces(lines);
+                if (stripped != lines) {
+                    cir.setReturnValue(stripped);
+                }
+            }
         }
     }
 }

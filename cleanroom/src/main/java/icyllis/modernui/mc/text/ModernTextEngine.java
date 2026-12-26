@@ -193,6 +193,15 @@ public final class ModernTextEngine implements TextEngineBackend,
 
     @Override
     public synchronized void onRenderTick() {
+        if (!TextLayoutEngine.sEnabled) {
+            if (mResLevel != 0 || mGlyphManager.getAtlasCount() > 0) {
+                mGlyphManager.shutdown();
+                mCache.clear();
+                mResLevel = 0;
+                mCacheDirty = true;
+            }
+            return;
+        }
         int level = computeResLevel();
         if (mFontsDirty || mCacheDirty || level != mResLevel) {
             reload(level, true);
@@ -206,6 +215,9 @@ public final class ModernTextEngine implements TextEngineBackend,
 
     @Override
     public synchronized void onRenderTickEnd() {
+        if (!TextLayoutEngine.sEnabled) {
+            return;
+        }
         mGlyphManager.onEndRenderTick();
     }
 
@@ -1089,6 +1101,9 @@ public final class ModernTextEngine implements TextEngineBackend,
             return k;
         }
         int breakIndex = findLineBreak(str, k);
+        if (breakIndex >= len) {
+            return len;
+        }
         if (breakIndex > 0) {
             return str.charAt(breakIndex - 1) == ' ' ? breakIndex - 1 : breakIndex;
         }
