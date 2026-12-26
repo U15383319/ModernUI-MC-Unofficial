@@ -8,4 +8,11 @@ repositories {
             includeGroup("maven.modrinth")
         }
     }
+    maven {
+        name = "IC2"
+        url = "https://maven.ic2.player.to/"
+        content {
+            includeGroup("net.industrial-craft")
+        }
+    }
 }

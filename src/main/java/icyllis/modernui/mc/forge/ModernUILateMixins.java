@@ -101,6 +101,34 @@ public final class ModernUILateMixins implements ILateMixinLoader {
                 mixins.add("MixinJourneyMapJmUILegacy");
             }
         }
+        if (loadedMods.contains("Botania")
+                && cl.getResource("vazkii/botania/client/core/helper/RenderHelper.class") != null) {
+            mixins.add("MixinBotaniaRenderHelper");
+        }
+        if ((loadedMods.contains("CoFHCore") || loadedMods.contains("CoFHLib"))
+                && cl.getResource("cofh/lib/gui/GuiBase.class") != null) {
+            mixins.add("MixinCoFHGuiBase");
+        }
+        if (loadedMods.contains("endercore")) {
+            if (cl.getResource("com/enderio/core/client/gui/GuiContainerBase.class") != null) {
+                mixins.add("MixinEnderCoreGuiContainerBase");
+            }
+            if (cl.getResource("com/enderio/core/client/gui/GuiScreenBase.class") != null) {
+                mixins.add("MixinEnderCoreGuiScreenBase");
+            }
+        }
+        if (loadedMods.contains("BuildCraft|Core")
+                && cl.getResource("buildcraft/core/lib/gui/GuiBuildCraft.class") != null) {
+            mixins.add("MixinBuildCraftGui");
+        }
+        if (loadedMods.contains("IC2")
+                && cl.getResource("ic2/core/util/GuiTooltipHelper.class") != null) {
+            mixins.add("MixinIC2GuiTooltipHelper");
+        }
+        if (loadedMods.contains("DraconicEvolution")
+                && cl.getResource("com/brandon3055/draconicevolution/client/utils/GuiHelper.class") != null) {
+            mixins.add("MixinDraconicGuiHelper");
+        }
         if (!mixins.isEmpty()) {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Enabled late compatibility mixins: {}", mixins);
         }

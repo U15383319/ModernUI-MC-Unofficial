@@ -31,6 +31,21 @@ dependencies {
     compileOnly("com.github.GTNewHorizons:Mantle:0.6.0:dev") {
         transitive = false
     }
+    compileOnly("com.github.GTNewHorizons:Botania:1.14.5-GTNH:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:EnderCore:0.6.2:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:BuildCraft:7.2.2:dev") {
+        transitive = false
+    }
+    compileOnly("net.industrial-craft:industrialcraft-2:2.2.828-experimental:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:Draconic-Evolution:1.6.5-GTNH:dev") {
+        transitive = false
+    }
 
     if (project.hasProperty("compatTest")) {
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.117-GTNH:dev")
@@ -66,5 +81,23 @@ dependencies {
             transitive = false
         }
         runtimeOnlyNonPublishable(rfg.deobf("maven.modrinth:journeymap:1.7.10-5.1.4p8"))
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:Botania:1.14.5-GTNH:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:EnderCore:0.6.2:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:EnderIO:2.11.6:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:BuildCraft:7.2.2:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("net.industrial-craft:industrialcraft-2:2.2.828-experimental:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:Draconic-Evolution:1.6.5-GTNH:dev") {
+            transitive = false
+        }
     }
 }

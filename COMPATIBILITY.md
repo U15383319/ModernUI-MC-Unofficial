@@ -9,7 +9,7 @@
 
 | 运行环境 | 测试配置 | 检查项目 | 状态 |
 | :--- | :--- | :--- | :--- |
-| **Java 25 + LWJGL3ify** | Forge `10.13.4.1614`, LWJGL3ify `3.0.33`, UniMixins `0.3.1` | 15 模组（41 个活跃 Mod 容器）联测、矢量字体与彩色 Emoji、圆角 SDF Tooltip、配置中心 UI、模糊背景 | 已实测通过 |
+| **Java 25 + LWJGL3ify** | Forge `10.13.4.1614`, LWJGL3ify `3.0.33`, UniMixins `0.3.1` | 21 个主流模组包（53 个活跃 Mod 容器）同环境联测、矢量字体与彩色 Emoji、11 套 Tooltip 体系同屏渲染、配置中心 UI、模糊背景 | 已实测通过 |
 | **Java 8 原生 Forge** | Forge `10.13.4.1614`, UniMixins `0.3.1`（Jabel 单包 Java 8 字节码） | 核心客户端启动、字体渲染、Tooltip、配置界面基础验证 | 已实测通过（核心包） |
 | **独立服务端（Dedicated Server）** | `runServer --args=nogui` | `@SideOnly` 隔离、避免客户端资源重载 Lambda 污染 `@Mod` 主类、干净启动并停服 | 已实测通过 |
 | **生产混淆包（SRG）** | `./gradlew build`（无 `-PcompatTest`） | `checkstyleMain`、`reobfJar`、`javap` 核查全部 Early/Late Mixin 的 SRG 字段与方法映射 | 已持续验证 |
@@ -38,7 +38,12 @@
 | **Tinkers' Construct (GTNH)** | `1.15.10-GTNH` | Late Mixin（`MixinSmelteryGui`）+ Mantle 字体 | 联测 + 字节码/SRG 核查 | 已通过 |
 | **JourneyMap 5.x (GTNH 标准)** | `1.7.10-5.1.4p8` | `@Pseudo` Late Mixin（`MixinJourneyMap5JmUI`）+ 模糊避让 | 联测 + 字节码/SRG 核查 | 已通过 |
 | **JourneyMap 6.x** | `1.7.10-6.0.10` | `@Pseudo` Late Mixin（`MixinJourneyMapJmUI`, `MixinJourneyMapJmUILegacy`）+ 模糊避让 | 字节码核查 + Mixin 加载验证 | 已适配（注 1） |
-| **CoFHCore** | `3.1.4-329` | 作为传递依赖同环境共存 | 联测无冲突 | 已共存 |
+| **Botania (GTNH)** | `1.14.5-GTNH` | Late Mixin（`MixinBotaniaRenderHelper`）+ `TooltipAdditionDisplayHandler` 审计 | 联测 + 截图验证 | 已通过 |
+| **CoFHCore / CoFHLib**（Thermal 系 / MFR / BigReactors 等） | `3.1.4-329` | `@Pseudo` Late Mixin（`MixinCoFHGuiBase`）+ `CoFHFontRenderer` 隔离核查 | 联测 + Mixin 注入/SRG 核查 | 已通过 |
+| **EnderCore / EnderIO (GTNH)** | `0.6.2` / `2.11.6` | Late Mixin（`MixinEnderCoreGuiContainerBase`, `MixinEnderCoreGuiScreenBase`） | 联测 + Mixin 注入/SRG 核查 | 已通过 |
+| **BuildCraft (GTNH)** | `7.2.2` | Late Mixin（`MixinBuildCraftGui`） | 联测 + 字节码/SRG 核查 | 已通过 |
+| **IndustrialCraft 2 (IC2)** | `2.2.828-experimental` | Late Mixin（`MixinIC2GuiTooltipHelper`） | 联测 + 截图验证 | 已通过 |
+| **Draconic Evolution (GTNH)** | `1.6.5-GTNH` | Late Mixin（`MixinDraconicGuiHelper`） | 联测 + 字节码/SRG 核查 | 已通过 |
 | **OptiFine / AppleSkin / Xaero** | 可选反射兼容 | `OptiFineIntegration` / `AppleSkinIntegration` / `BlurHandler` 地图白名单 | 代码兼容适配 | 待专项实测 |
 
 > 注 1：JourneyMap `6.0.10` 本身与 Hodgepodge `2.7.206` 的 `journeymap.MixinConstants` 存在上游冲突；在无 Hodgepodge 冲突时我们的 `MixinJourneyMapJmUI` / `MixinJourneyMapJmUILegacy` 已验证可成功注入，在 GTNH 环境下则自动启用 `MixinJourneyMap5JmUI` 匹配 `5.1.4p8`。
@@ -101,15 +106,33 @@
 - **双版本 Tooltip 适配**：通过 `@Pseudo` + 类探测分别适配 5.x（`journeymap.client.ui.component.JmUI.drawHoveringText`）与 6.x（`screens.JmUI` / `screens.JmUILegacy` 的 `renderWrappedToolTip`）。
 - **全屏地图模糊避让**：`BlurHandler` 内置跳过 `journeymap.client.ui.fullscreen.Fullscreen`、`MapChat`（及 `xaero.map.gui.GuiMap`）的背景模糊通道，避免对不透明全屏地图浪费后处理或引发开合闪烁。
 
+### Botania (GTNH)
+- **自定义主题 Tooltip 拦截**：`MixinBotaniaRenderHelper` 拦截 `RenderHelper.renderTooltip(5参)`，完整保留植物魔法辞典与 HUD 的橙色（`0x50A06600`）与绿色（`0x5000A000`）主题边框色，默认紫框则采用 Modern UI 自适应/配置边框。
+- **魔力条与辞典快捷查询**：核查 `TooltipAdditionDisplayHandler`，确认其魔力条与 Shift/Ctrl 辞典查表圆环绘于 Tooltip 上方且独立管理深度状态，与 Modern UI 兼容无冲突。
+
+### CoFHCore / CoFHLib（Thermal Expansion / Dynamics / Foundation / MFR / BigReactors 等）
+- **统一基类 Tooltip 拦截**：`MixinCoFHGuiBase` 通过 `@Pseudo` 拦截 `cofh.lib.gui.GuiBase.drawTooltipHoveringText`（屏幕坐标系），一次覆盖所有基于 CoFHLib 的科技模组机器元素与侧边 Tab 提示。
+- **自定义图标字体保护**：核查 `CoFHFontRenderer`，确认其仅用于内嵌特殊图标字符，`MixinFontRenderer` 的 `this == mc.fontRenderer` 隔离机制天然避免破坏其自定义字形。
+
+### EnderCore / EnderIO (GTNH)
+- **双基类 Tooltip 拦截**：`MixinEnderCoreGuiContainerBase` 与 `MixinEnderCoreGuiScreenBase` 拦截 `GuiContainerBase.drawHoveringText`（原通过 `copyOfdrawHoveringText` 绕过原版）和 `GuiScreenBase.drawHoveringText`，覆盖全部 EnderIO 机器、导管与幽灵槽位提示并保留 `activeStack`。
+
+### BuildCraft (GTNH)
+- **控件与管道提示拦截**：`MixinBuildCraftGui` 拦截 `GuiBuildCraft.drawToolTips`，撤销 `GuiContainer` 前景平移矩阵至全屏坐标，并将 `ToolTipLine.color` 的自定义 RGB 色值自动转换为 `§x§R§R§G§G§B§B` 交给 Modern UI 渲染，完整保留原配色。
+
+### IndustrialCraft 2 (IC2)
+- **能量条/槽位与升级槽合并卡片**：`MixinIC2GuiTooltipHelper` 拦截 `GuiTooltipHelper.drawTooltip`（使用 `drawExternalBackground` 原位适配 IC2 的 GUI 局部坐标系），并拦截 `drawUpgradeslotTooltip` 将原本按行堆叠的多张独立紫框合并为单张带标题分隔线的 Modern UI 圆角卡片。
+
+### Draconic Evolution (GTNH)
+- **缩放与淡入动画兼容**：`MixinDraconicGuiHelper` 拦截 `GuiHelper.drawHoveringText`，在完全显示阶段（`fade >= 0.85f`）保留 `scale` 缩放矩阵并交由 Modern UI 渲染，同时保留信息平板短时淡入过渡的自然混合。
+
 ---
 
 ## 4. 后续待扩展与回归计划
 
-- **高优先级热门 1.7.10 / GTNH 模组待排查**：
-  - **Botania**（辞典 `GuiLexicon` 自定义字体/Tooltip、魔力 HUD）
-  - **IC2 / GregTech 5 Unofficial**（机器 GUI、NEI 配方页、GT5u Tooltip / 覆盖层）
-  - **EnderIO / Thermal Expansion / CoFHCore**（`GuiBase` 自定义元素提示与 Tab 栏）
-  - **Mekanism / Twilight Forest / Bibliocraft**（特殊流体槽 Tooltip、书本/展示架字体）
+- **可选继续扩展的 1.7.10 / GTNH 模组**：
+  - **GregTech 5 Unofficial (GT5u)**（实测验证 GT5u 机器 UI / ModularUI 1&2 联动与 NEI 配方覆盖层）
+  - **Mekanism / Twilight Forest / Bibliocraft / Railcraft**（流体槽 Tooltip、书本/展台字体）
 - **专项实测项**：
   - Java 8 原生 Forge + 非 Angelica/LWJGL3ify 环境的完整多模组回归
   - OptiFine 1.7.10 与 AppleSkin 1.7.10 的独立实测

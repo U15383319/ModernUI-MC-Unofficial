@@ -262,8 +262,38 @@ public final class DevSelfTest {
         drawCompatMui1TooltipIfPresent(event.gui);
         drawCompatThaumcraftTooltipIfPresent(event.gui);
         drawCompatBetterQuestingTooltipIfPresent(event.gui);
+        drawCompatBotaniaTooltipIfPresent(event.gui);
+        drawCompatIc2TooltipIfPresent(event.gui);
         drawCompatAppleCoreTooltipIfPresent(event.gui);
         drawCompatWailaOverlayIfPresent();
+    }
+
+    private static void drawCompatBotaniaTooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> renderHelper = Class.forName("vazkii.botania.client.core.helper.RenderHelper");
+            Method draw = renderHelper.getMethod("renderTooltipOrange", int.class, int.class, List.class);
+            List<String> lines = Arrays.asList(
+                    "\u00a76Botania Lexicon",
+                    "\u00a77Orange Theme via MixinBotaniaRenderHelper");
+            draw.invoke(null, gui.width / 2 - 70, gui.height - 62, lines);
+        } catch (ClassNotFoundException ignored) {
+            // Botania not loaded
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test Botania tooltip failed", t);
+        }
+    }
+
+    private static void drawCompatIc2TooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> helper = Class.forName("ic2.core.util.GuiTooltipHelper");
+            Method draw = helper.getMethod("drawTooltip",
+                    int.class, int.class, int.class, int.class, String.class, boolean.class, int.class);
+            draw.invoke(null, gui.width / 2, 72, 0, 0, "IC2 EU: 4000 / 4000", true, 0);
+        } catch (ClassNotFoundException ignored) {
+            // IC2 not loaded
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test IC2 tooltip failed", t);
+        }
     }
 
     private static void drawCompatBetterQuestingTooltipIfPresent(GuiScreen gui) {
