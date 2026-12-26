@@ -11,7 +11,9 @@
 	"client": [
 		"MixinCoFHGuiContainerCore",
 		"MixinThaumcraftUtilsFX",
-		"MixinJourneyMapJmUI"
+		"MixinJourneyMapJmUI",
+		"MixinIEClientUtils",
+		"MixinMcJtyGenericGuiContainer"
 	],
 	"injectors": {
 		"defaultRequire": 0

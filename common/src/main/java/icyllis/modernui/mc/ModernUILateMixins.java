@@ -48,6 +48,8 @@ public final class ModernUILateMixins implements ILateMixinLoader {
         }
         return Loader.isModLoaded("cofhcore")
                 || Loader.isModLoaded("thaumcraft")
-                || Loader.isModLoaded("journeymap");
+                || Loader.isModLoaded("journeymap")
+                || Loader.isModLoaded("immersiveengineering")
+                || Loader.isModLoaded("mcjtylib");
     }
 }
