@@ -1,0 +1,19 @@
+{
+	"package": "icyllis.modernui.mc.mixin.compat",
+	"required": false,
+	"plugin": "icyllis.modernui.mc.mixin.compat.CompatMixinPlugin",
+	"refmap": "mixins.modernui.refmap.json",
+	"target": "@env(DEFAULT)",
+	"minVersion": "0.8.5",
+	"compatibilityLevel": "JAVA_8",
+	"mixins": [],
+	"server": [],
+	"client": [
+		"MixinCoFHGuiContainerCore",
+		"MixinThaumcraftUtilsFX",
+		"MixinJourneyMapJmUI"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}
