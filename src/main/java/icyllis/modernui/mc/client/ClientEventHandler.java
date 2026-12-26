@@ -132,6 +132,7 @@ public final class ClientEventHandler {
         }
         if (!mFirstScreenOpened && event.gui instanceof GuiMainMenu) {
             mFirstScreenOpened = true;
+            AppleSkinIntegration.syncEventBusHook();
             WindowModeHandler.onGameLoaded();
             if (mHasOptiFine && TextLayoutEngine.sEnabled) {
                 OptiFineIntegration.setFastRender(false);

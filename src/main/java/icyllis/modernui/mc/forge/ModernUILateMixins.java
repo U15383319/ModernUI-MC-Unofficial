@@ -54,6 +54,14 @@ public final class ModernUILateMixins implements ILateMixinLoader {
         if ((hasNEI || hasCCC) && cl.getResource("codechicken/lib/gui/GuiDraw.class") != null) {
             mixins.add("MixinGuiDraw");
         }
+        if (loadedMods.contains("modularui")) {
+            if (cl.getResource("com/gtnewhorizons/modularui/common/internal/wrapper/ModularGui.class") != null) {
+                mixins.add("MixinModularUI1Gui");
+            }
+            if (cl.getResource("com/gtnewhorizons/modularui/api/drawable/GuiHelper.class") != null) {
+                mixins.add("MixinModularUI1GuiHelper");
+            }
+        }
         if (loadedMods.contains("modularui2")
                 && cl.getResource("com/cleanroommc/modularui/drawable/GuiDraw.class") != null) {
             mixins.add("MixinModularUI2GuiDraw");

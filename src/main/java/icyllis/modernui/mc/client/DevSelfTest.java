@@ -147,7 +147,8 @@ public final class DevSelfTest {
         step(this::idle, () -> {
             ModernUI.LOGGER.info(ModernUI.MARKER,
                     "Self test complete: textCache={}, atlases={}, resLevel={}, tooltipShader={}, "
-                            + "angelica={}, angelicaFont={}, angelicaHudCache={}, angelicaZoom={}, iris={}, gtnhlibTooltip={}",
+                            + "angelica={}, angelicaFont={}, angelicaHudCache={}, angelicaZoom={}, iris={}, "
+                            + "gtnhlibTooltip={}, appleCore={}",
                     TextLayoutEngine.INSTANCE.getCacheSize(),
                     TextLayoutEngine.INSTANCE.getAtlasCount(),
                     TextLayoutEngine.INSTANCE.getResLevel(),
@@ -157,7 +158,8 @@ public final class DevSelfTest {
                     IrisApiIntegration.isAngelicaHudCachingEnabled(),
                     IrisApiIntegration.isAngelicaZoomEnabled(),
                     IrisApiIntegration.isIrisApiLoaded(),
-                    GTNHLibIntegration.isAvailable());
+                    GTNHLibIntegration.isAvailable(),
+                    AppleSkinIntegration.isAppleCoreIntegrated());
             GameSettings options = mc.gameSettings;
             options.pauseOnLostFocus = mPauseOnLostFocus;
             options.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
@@ -257,7 +259,75 @@ public final class DevSelfTest {
 
         drawCompatNeiTooltipIfPresent(event.gui);
         drawCompatMui2TooltipIfPresent(event.gui);
+        drawCompatMui1TooltipIfPresent(event.gui);
+        drawCompatThaumcraftTooltipIfPresent(event.gui);
+        drawCompatAppleCoreTooltipIfPresent(event.gui);
         drawCompatWailaOverlayIfPresent();
+    }
+
+    private static void drawCompatAppleCoreTooltipIfPresent(GuiScreen gui) {
+        if (!AppleSkinIntegration.isAppleCoreIntegrated()) {
+            return;
+        }
+        try {
+            Class<?> modConfig = Class.forName("squeek.applecore.ModConfig");
+            java.lang.reflect.Field alwaysField = modConfig.getField("ALWAYS_SHOW_FOOD_VALUES_TOOLTIP");
+            boolean prev = alwaysField.getBoolean(null);
+            alwaysField.setBoolean(null, true);
+            try {
+                ItemStack steak = new ItemStack(Items.cooked_beef);
+                List<String> lines = Arrays.asList(
+                        "\u00a7eSteak",
+                        "\u00a77AppleCore Food Overlay");
+                TooltipRenderer.INSTANCE.drawTooltip(
+                        steak, lines, 18, 134, gui.width, gui.height, 180,
+                        Minecraft.getMinecraft().fontRenderer);
+            } finally {
+                alwaysField.setBoolean(null, prev);
+            }
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test AppleCore tooltip failed", t);
+        }
+    }
+
+    private static void drawCompatMui1TooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> guiHelper = Class.forName("com.gtnewhorizons.modularui.api.drawable.GuiHelper");
+            Class<?> pos2d = Class.forName("com.gtnewhorizons.modularui.api.math.Pos2d");
+            Class<?> sizeCls = Class.forName("com.gtnewhorizons.modularui.api.math.Size");
+            Method draw = guiHelper.getMethod("drawHoveringTextFormatted",
+                    List.class, pos2d, sizeCls, int.class);
+            Object pos = pos2d.getConstructor(int.class, int.class).newInstance(18, 92);
+            Object size = sizeCls.getConstructor(int.class, int.class).newInstance(gui.width, gui.height);
+            List<String> lines = Arrays.asList(
+                    "\u00a76ModularUI 1 Tooltip",
+                    "\u00a77Via MixinModularUI1GuiHelper");
+            draw.invoke(null, lines, pos, size, 180);
+        } catch (ClassNotFoundException ignored) {
+            // ModularUI 1 not loaded
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test ModularUI 1 tooltip failed", t);
+        }
+    }
+
+    private static void drawCompatThaumcraftTooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> utilsFx = Class.forName("thaumcraft.client.lib.UtilsFX");
+            Method draw = utilsFx.getMethod("drawCustomTooltip",
+                    GuiScreen.class, net.minecraft.client.renderer.entity.RenderItem.class,
+                    net.minecraft.client.gui.FontRenderer.class, List.class,
+                    int.class, int.class, int.class);
+            List<String> lines = Arrays.asList(
+                    "Thaumcraft 4 Research",
+                    "Styled via MixinThaumcraftUtilsFX");
+            draw.invoke(null, gui, new net.minecraft.client.renderer.entity.RenderItem(),
+                    Minecraft.getMinecraft().fontRenderer, lines,
+                    gui.width / 2 + 20, 92, 5);
+        } catch (ClassNotFoundException ignored) {
+            // Thaumcraft 4 not loaded
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test Thaumcraft 4 tooltip failed", t);
+        }
     }
 
     private static void drawCompatWailaOverlayIfPresent() {

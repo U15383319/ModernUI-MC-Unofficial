@@ -2,9 +2,15 @@
  * Add your dependencies here.
  */
 dependencies {
-    // Optional compile-time APIs for NEI / CodeChickenLib, ModularUI2, and Waila late-mixin integration
+    // Optional compile-time APIs for NEI / CodeChickenLib, ModularUI 1 & 2, AE2, Waila, and Thaumcraft 4
     compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.117-GTNH:dev")
+    compileOnly("com.github.GTNewHorizons:ModularUI:1.3.4:dev") {
+        transitive = false
+    }
     compileOnly("com.github.GTNewHorizons:ModularUI2:2.3.88-1.7.10:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") {
         transitive = false
     }
     compileOnly("com.github.GTNewHorizons:waila:1.20.3:dev") {
@@ -18,7 +24,22 @@ dependencies {
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.117-GTNH:dev")
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.1.61:dev")
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.7.206:dev")
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI:1.3.4:dev") {
+            transitive = false
+        }
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.3.88-1.7.10:dev")
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") {
+            transitive = false
+        }
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:waila:1.20.3:dev")
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:AppleCore:3.3.13:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.2.11-GTNH:dev") {
+            transitive = false
+        }
+        runtimeOnlyNonPublishable("thaumcraft:Thaumcraft:1.7.10-4.2.3.5:dev") {
+            transitive = false
+        }
     }
 }

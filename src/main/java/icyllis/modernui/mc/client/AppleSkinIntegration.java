@@ -18,7 +18,9 @@
 
 package icyllis.modernui.mc.client;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.LoaderState;
 import cpw.mods.fml.common.eventhandler.EventBus;
 import icyllis.modernui.mc.ModernUI;
 import net.minecraft.client.Minecraft;
@@ -70,13 +72,19 @@ public final class AppleSkinIntegration {
     private static Object sAppleSkinTooltipHandler;
     private static boolean sHandlerUnregistered;
 
-    // AppleCore direct reflection (when AppleCore is installed without AppleSkin)
+    // AppleCore direct reflection (when AppleCore is installed without AppleSkin, or to suppress
+    // AppleCore 1.7.10's own detached TooltipOverlayHandler on the FML event bus)
     private static Object sAppleCoreAccessor;
+    private static Field sAcShowInTooltipField;
+    private static Field sAcAlwaysShowInTooltipField;
     private static Method sAcIsFood;
+    private static Method sAcGetDefault;
     private static Method sAcGetUnmodified;
     private static Method sAcGetModified;
     private static Field sAcHunger;
     private static Method sAcGetSatIncrement;
+    private static Object sAppleCoreTooltipHandler;
+    private static boolean sAcHandlerUnregistered;
 
     private AppleSkinIntegration() {
     }
@@ -93,12 +101,14 @@ public final class AppleSkinIntegration {
         public final int width;
         public final int height;
         public final ResourceLocation satTexture;
+        public final boolean appleCoreIcons;
 
         FoodTooltipData(int defaultHunger, int modifiedHunger,
                         float defaultSaturation, float modifiedSaturation,
                         int hungerBars, int saturationBars,
                         @Nullable String hungerText, @Nullable String saturationText,
-                        int width, int height, @Nullable ResourceLocation satTexture) {
+                        int width, int height, @Nullable ResourceLocation satTexture,
+                        boolean appleCoreIcons) {
             this.defaultHunger = defaultHunger;
             this.modifiedHunger = modifiedHunger;
             this.defaultSaturation = defaultSaturation;
@@ -110,6 +120,7 @@ public final class AppleSkinIntegration {
             this.width = width;
             this.height = height;
             this.satTexture = satTexture;
+            this.appleCoreIcons = appleCoreIcons;
         }
     }
 
@@ -117,11 +128,16 @@ public final class AppleSkinIntegration {
         if (sInitialized) {
             return;
         }
+        // Wait until all mods have finished initialization so AppleCoreAPI.accessor and
+        // TooltipOverlayHandler registrations exist regardless of mod load order.
+        if (!Loader.instance().hasReachedState(LoaderState.POSTINITIALIZATION)) {
+            return;
+        }
         sInitialized = true;
         if (Loader.isModLoaded("appleskin") || Loader.isModLoaded("AppleSkin")) {
             initAppleSkin();
         }
-        if (!sAppleSkinAvailable && (Loader.isModLoaded("AppleCore") || Loader.isModLoaded("applecore"))) {
+        if (Loader.isModLoaded("AppleCore") || Loader.isModLoaded("applecore")) {
             initAppleCore();
         }
     }
@@ -169,57 +185,92 @@ public final class AppleSkinIntegration {
             }
             Class<?> accessorCls = sAppleCoreAccessor.getClass();
             sAcIsFood = accessorCls.getMethod("isFood", ItemStack.class);
+            try {
+                sAcGetDefault = accessorCls.getMethod("getFoodValues", ItemStack.class);
+            } catch (NoSuchMethodException ignored) {
+                sAcGetDefault = null;
+            }
             sAcGetUnmodified = accessorCls.getMethod("getUnmodifiedFoodValues", ItemStack.class);
             sAcGetModified = accessorCls.getMethod("getFoodValuesForPlayer", ItemStack.class, EntityPlayer.class);
             Class<?> foodValues = Class.forName("squeek.applecore.api.food.FoodValues");
             sAcHunger = foodValues.getField("hunger");
             sAcGetSatIncrement = foodValues.getMethod("getSaturationIncrement");
+            try {
+                Class<?> modConfig = Class.forName("squeek.applecore.ModConfig");
+                sAcShowInTooltipField = modConfig.getField("SHOW_FOOD_VALUES_IN_TOOLTIP");
+                sAcAlwaysShowInTooltipField = modConfig.getField("ALWAYS_SHOW_FOOD_VALUES_TOOLTIP");
+            } catch (Throwable ignored) {
+                sAcShowInTooltipField = null;
+                sAcAlwaysShowInTooltipField = null;
+            }
             sAppleCoreAvailable = true;
             ModernUI.LOGGER.info(ModernUI.MARKER, "AppleCore detected; in-tooltip food integration ready");
         } catch (Throwable t) {
-            ModernUI.LOGGER.debug(ModernUI.MARKER, "AppleCore food tooltip integration unavailable", t);
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "AppleCore food tooltip integration unavailable", t);
             sAppleCoreAvailable = false;
         }
     }
 
     public static void syncEventBusHook() {
         ensureInitialized();
-        if (!sAppleSkinAvailable) {
-            return;
-        }
         boolean shouldIntercept = TooltipRenderer.sTooltip && sEnabled;
-        if (sAppleSkinTooltipHandler == null) {
-            sAppleSkinTooltipHandler = findAppleSkinHandler();
+        if (sAppleSkinAvailable) {
+            if (sAppleSkinTooltipHandler == null) {
+                sAppleSkinTooltipHandler = findEventHandler(
+                        MinecraftForge.EVENT_BUS, "squeek.appleskin.client.TooltipOverlayHandler");
+            }
+            if (sAppleSkinTooltipHandler != null) {
+                if (shouldIntercept && !sHandlerUnregistered) {
+                    MinecraftForge.EVENT_BUS.unregister(sAppleSkinTooltipHandler);
+                    sHandlerUnregistered = true;
+                } else if (!shouldIntercept && sHandlerUnregistered) {
+                    MinecraftForge.EVENT_BUS.register(sAppleSkinTooltipHandler);
+                    sHandlerUnregistered = false;
+                }
+            }
         }
-        if (sAppleSkinTooltipHandler == null) {
-            return;
-        }
-        if (shouldIntercept && !sHandlerUnregistered) {
-            MinecraftForge.EVENT_BUS.unregister(sAppleSkinTooltipHandler);
-            sHandlerUnregistered = true;
-        } else if (!shouldIntercept && sHandlerUnregistered) {
-            MinecraftForge.EVENT_BUS.register(sAppleSkinTooltipHandler);
-            sHandlerUnregistered = false;
+        if (sAppleCoreAvailable) {
+            EventBus fmlBus = FMLCommonHandler.instance().bus();
+            if (sAppleCoreTooltipHandler == null) {
+                sAppleCoreTooltipHandler = findEventHandler(
+                        fmlBus, "squeek.applecore.client.TooltipOverlayHandler");
+            }
+            if (sAppleCoreTooltipHandler != null) {
+                if (shouldIntercept && !sAcHandlerUnregistered) {
+                    fmlBus.unregister(sAppleCoreTooltipHandler);
+                    sAcHandlerUnregistered = true;
+                    ModernUI.LOGGER.info(ModernUI.MARKER,
+                            "Integrated AppleCore TooltipOverlayHandler into Modern UI tooltips");
+                } else if (!shouldIntercept && sAcHandlerUnregistered) {
+                    fmlBus.register(sAppleCoreTooltipHandler);
+                    sAcHandlerUnregistered = false;
+                }
+            }
         }
     }
 
     @Nullable
-    private static Object findAppleSkinHandler() {
+    private static Object findEventHandler(@Nonnull EventBus bus, @Nonnull String className) {
         try {
             Field listenersField = EventBus.class.getDeclaredField("listeners");
             listenersField.setAccessible(true);
-            Object mapObj = listenersField.get(MinecraftForge.EVENT_BUS);
+            Object mapObj = listenersField.get(bus);
             if (mapObj instanceof Map<?, ?>) {
                 for (Object key : ((Map<?, ?>) mapObj).keySet()) {
-                    if (key != null && "squeek.appleskin.client.TooltipOverlayHandler".equals(key.getClass().getName())) {
+                    if (key != null && className.equals(key.getClass().getName())) {
                         return key;
                     }
                 }
             }
         } catch (Throwable t) {
-            ModernUI.LOGGER.warn(ModernUI.MARKER, "Unable to locate AppleSkin TooltipOverlayHandler", t);
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Unable to locate event handler {}", className, t);
         }
         return null;
+    }
+
+    public static boolean isAppleCoreIntegrated() {
+        ensureInitialized();
+        return sAppleCoreAvailable;
     }
 
     @Nullable
@@ -231,7 +282,7 @@ public final class AppleSkinIntegration {
         if (sAppleSkinAvailable && sHandlerUnregistered) {
             return measureAppleSkin(stack, font);
         }
-        if (sAppleCoreAvailable && GuiScreen.isShiftKeyDown()) {
+        if (sAppleCoreAvailable) {
             return measureAppleCore(stack, font);
         }
         return null;
@@ -266,7 +317,7 @@ public final class AppleSkinIntegration {
             int modHunger = sHungerField.getInt(modVal);
             float defSat = ((Number) sGetSatIncrementMethod.invoke(defVal)).floatValue();
             float modSat = ((Number) sGetSatIncrementMethod.invoke(modVal)).floatValue();
-            return buildFoodData(defHunger, modHunger, defSat, modSat, font, APPLESKIN_ICONS);
+            return buildFoodData(defHunger, modHunger, defSat, modSat, font, APPLESKIN_ICONS, false);
         } catch (Throwable t) {
             return null;
         }
@@ -275,6 +326,11 @@ public final class AppleSkinIntegration {
     @Nullable
     private static FoodTooltipData measureAppleCore(@Nonnull ItemStack stack, @Nonnull FontRenderer font) {
         try {
+            boolean showOnShift = sAcShowInTooltipField == null || sAcShowInTooltipField.getBoolean(null);
+            boolean alwaysShow = sAcAlwaysShowInTooltipField != null && sAcAlwaysShowInTooltipField.getBoolean(null);
+            if (!alwaysShow && !(showOnShift && GuiScreen.isShiftKeyDown())) {
+                return null;
+            }
             if (!(Boolean) sAcIsFood.invoke(sAppleCoreAccessor, stack)) {
                 return null;
             }
@@ -283,14 +339,16 @@ public final class AppleSkinIntegration {
             if (player == null) {
                 return null;
             }
-            Object defVal = sAcGetUnmodified.invoke(sAppleCoreAccessor, stack);
+            Object defVal = sAcGetDefault != null
+                    ? sAcGetDefault.invoke(sAppleCoreAccessor, stack)
+                    : sAcGetUnmodified.invoke(sAppleCoreAccessor, stack);
             Object modVal = sAcGetModified.invoke(sAppleCoreAccessor, stack, player);
             if (defVal == null || modVal == null) {
                 if (stack.getItem() instanceof ItemFood) {
                     ItemFood food = (ItemFood) stack.getItem();
                     int h = food.func_150905_g(stack);
                     float s = h * food.func_150906_h(stack) * 2.0f;
-                    return buildFoodData(h, h, s, s, font, APPLECORE_ICONS);
+                    return buildFoodData(h, h, s, s, font, APPLECORE_ICONS, true);
                 }
                 return null;
             }
@@ -298,7 +356,7 @@ public final class AppleSkinIntegration {
             int modHunger = sAcHunger.getInt(modVal);
             float defSat = ((Number) sAcGetSatIncrement.invoke(defVal)).floatValue();
             float modSat = ((Number) sAcGetSatIncrement.invoke(modVal)).floatValue();
-            return buildFoodData(defHunger, modHunger, defSat, modSat, font, APPLECORE_ICONS);
+            return buildFoodData(defHunger, modHunger, defSat, modSat, font, APPLECORE_ICONS, true);
         } catch (Throwable t) {
             return null;
         }
@@ -308,7 +366,8 @@ public final class AppleSkinIntegration {
     private static FoodTooltipData buildFoodData(int defHunger, int modHunger,
                                                  float defSat, float modSat,
                                                  @Nonnull FontRenderer font,
-                                                 @Nullable ResourceLocation satTexture) {
+                                                 @Nullable ResourceLocation satTexture,
+                                                 boolean appleCoreIcons) {
         if (defHunger == modHunger && defHunger == 0 && Math.abs(defSat - modSat) < 1e-4f && Math.abs(defSat) < 1e-4f) {
             return null;
         }
@@ -335,7 +394,7 @@ public final class AppleSkinIntegration {
         int height = satBars > 0 ? 19 : 11;
 
         return new FoodTooltipData(defHunger, modHunger, defSat, modSat,
-                hungerBars, satBars, hungerText, satText, width, height, satTexture);
+                hungerBars, satBars, hungerText, satText, width, height, satTexture, appleCoreIcons);
     }
 
     public static void draw(@Nonnull FoodTooltipData data, int x, int y, @Nonnull FontRenderer font) {
@@ -378,38 +437,76 @@ public final class AppleSkinIntegration {
 
         if (data.saturationBars > 0 && data.satTexture != null) {
             drawY += 10;
-            mc.getTextureManager().bindTexture(data.satTexture);
             curX = x;
             float modSat = Math.abs(data.modifiedSaturation);
             float defSat = Math.abs(data.defaultSaturation);
-            int v = data.modifiedSaturation >= 0 ? 27 : 34;
-            for (int i = 0; i < data.saturationBars; i++) {
-                float effective = data.saturationText != null ? 1.0f : (modSat - i * 2.0f) / 2.0f;
-                boolean faded = false;
-                if (data.saturationText == null && effective <= 0.0f && defSat > i * 2.0f) {
-                    effective = (defSat - i * 2.0f) / 2.0f;
-                    faded = true;
+            if (data.appleCoreIcons) {
+                // AppleCore 1.7.10 icons.png uses 9x9 sprites at v=0 (positive) / v=9 (negative),
+                // u=0,9,18,27,36 scaled at 0.75f over a dark hunger-shank backdrop from Gui.icons.
+                int v = data.modifiedSaturation >= 0 ? 0 : 9;
+                GL11.glPushMatrix();
+                GL11.glScalef(0.75f, 0.75f, 1.0f);
+                for (int i = 0; i < data.saturationBars; i++) {
+                    float effective = data.saturationText != null ? 1.0f : (modSat - i * 2.0f) / 2.0f;
+                    boolean faded = false;
+                    if (data.saturationText == null && effective <= 0.0f && defSat > i * 2.0f) {
+                        effective = (defSat - i * 2.0f) / 2.0f;
+                        faded = true;
+                    }
+                    int sx = Math.round(curX / 0.75f);
+                    int sy = Math.round(drawY / 0.75f);
+                    GL11.glColor4f(1.0f, 1.0f, 1.0f, faded ? 0.45f : 1.0f);
+                    mc.getTextureManager().bindTexture(Gui.icons);
+                    drawTexturedRect(sx, sy, 16, 27, 9, 9);
+                    int u;
+                    if (effective >= 1.0f) {
+                        u = 27;
+                    } else if (effective > 0.5f) {
+                        u = 18;
+                    } else if (effective > 0.25f) {
+                        u = 9;
+                    } else if (effective > 0.0f) {
+                        u = 0;
+                    } else {
+                        u = 36;
+                    }
+                    mc.getTextureManager().bindTexture(data.satTexture);
+                    drawTexturedRect(sx, sy, u, v, 9, 9);
+                    curX += 7;
                 }
-                if (faded) {
-                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.45f);
+                GL11.glPopMatrix();
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            } else {
+                mc.getTextureManager().bindTexture(data.satTexture);
+                int v = data.modifiedSaturation >= 0 ? 27 : 34;
+                for (int i = 0; i < data.saturationBars; i++) {
+                    float effective = data.saturationText != null ? 1.0f : (modSat - i * 2.0f) / 2.0f;
+                    boolean faded = false;
+                    if (data.saturationText == null && effective <= 0.0f && defSat > i * 2.0f) {
+                        effective = (defSat - i * 2.0f) / 2.0f;
+                        faded = true;
+                    }
+                    if (faded) {
+                        GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.45f);
+                    }
+                    int u;
+                    if (effective >= 1.0f) {
+                        u = 21;
+                    } else if (effective > 0.5f) {
+                        u = 14;
+                    } else if (effective > 0.25f) {
+                        u = 7;
+                    } else if (effective > 0.0f) {
+                        u = 0;
+                    } else {
+                        u = 28;
+                    }
+                    drawTexturedRect(curX, drawY, u, v, 7, 7);
+                    if (faded) {
+                        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                    }
+                    curX += 7;
                 }
-                int u;
-                if (effective >= 1.0f) {
-                    u = 21;
-                } else if (effective > 0.5f) {
-                    u = 14;
-                } else if (effective > 0.25f) {
-                    u = 7;
-                } else if (effective > 0.0f) {
-                    u = 0;
-                } else {
-                    u = 28;
-                }
-                drawTexturedRect(curX, drawY, u, v, 7, 7);
-                if (faded) {
-                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-                }
-                curX += 7;
             }
             if (data.saturationText != null) {
                 GL11.glPushMatrix();
