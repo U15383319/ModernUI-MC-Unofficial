@@ -63,6 +63,35 @@
 | **Smooth Font** | `2.1.4` | ASM 全量重写 `FontRenderer` 及 `ScaledResolution` 构造器（硬互斥） | 双端通用 | ASM 字节码核查 | 互斥（见第 3 节） |
 | **Blur（独立模糊）** | `1.0.4-14` | `BlurTransformer` ASM 改写 `GuiScreen.drawWorldBackground` 并竞争 `EntityRenderer.shaderGroup` | 双端通用 | ASM 字节码核查 | 互斥（见第 3 节） |
 
+### 2.3 第三批（科技 / 魔法 / 冒险 / 常用工具模组字节码审计 + Late Mixin 扩展）
+
+| 模组 | 审计版本 | 接入/兼容方式 | Forge / Cleanroom 差异 | 验证方式 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Immersive Engineering（沉浸工程）** | `0.12-98` | Late Mixin（`MixinIEClientUtils`）接管 `ClientUtils.drawHoveringText` + 独立手册字体共存 | 双端通用（`common`） | 字节码审计 + SRG 核查 | 已适配 |
+| **McJtyLib / RFTools（射频工具全系）** | `3.5.4` / `7.73` | Late Mixin（`MixinMcJtyGenericGuiContainer`）接管纯文本 Tooltip，保留内嵌物品图标 Tooltip | 双端通用 | 字节码审计 + SRG 核查 | 已适配 |
+| **EnderCore & EnderIO（末影接口）** | `0.5.78` / `5.3.72` | `GuiContainerBase.drawHoveringToolTipText` 原生调用 `GuiContainer.drawHoveringText`；独立 `SpecialFont` 不受干扰 | 双端通用 | 字节码审计 | 已通过 |
+| **Brandon's Core & Draconic Evolution（龙之研究）** | `2.4.20.162` / `2.3.28.354` | `GuiHelper.drawHoveringText` 原生调用 `GuiUtils.drawHoveringText` | 双端通用 | 字节码审计 | 已通过 |
+| **Actually Additions（实用拓展）** | `r152` | 手册、能量/流体槽与按钮全部原生调用 `GuiUtils.drawHoveringText` | 双端通用 | 字节码审计 | 已通过 |
+| **Extra Utilities 2（更多实用设备 2）** | `1.9.9` | `DynamicGui` 原生调用 `GuiScreen.drawHoveringText` | 双端通用 | 字节码审计 | 已通过 |
+| **Ice and Fire（冰与火之歌）** | `1.9.1` | `ClientEvents` 按名称校验自身 `ShaderGroup`（塞壬/蛇发女妖效果），不覆盖 `BlurHandler` | 双端通用 | 字节码审计 | 已通过 |
+| **Electroblob's Wizardry（巫术学）** | `4.3.14` | `WizardryClientEventHandler` 按名称校验自身 `ShaderGroup`，与 `BlurHandler` 互不冲突；`MixedFontRenderer` 共存 | 双端通用 | 字节码审计 | 已通过 |
+| **The Betweenlands（交错次元）** | `3.9.6` | `ScreenRenderHandler` 使用标准 `RenderTooltipEvent`，手册文本渲染共存 | 双端通用 | 字节码审计 | 已通过 |
+| **RandomPatches** | `1.22.1.10` | `MinecraftPatch` 仅修补按键/窗口创建/图标，不冲突 `MixinMinecraft` | 双端通用 | 字节码审计 | 已通过 |
+| **FermiumMixins** | `1.0.10` | 全部早/晚 Mixin 与 Modern UI 目标方法零重叠 | 双端通用 | 字节码审计 | 已通过 |
+| **BetterFps / Phosphor** | `1.4.8` / `0.2.6` | 仅涉及数学/光照优化，零 UI 冲突 | 双端通用 | 字节码审计 | 已通过 |
+| **TipTheScales** | `1.0.4` | 通过 `GuiOpenEvent` 替换视频设置列表为滑块（与 `MixinGuiOptionsRowList` 功能重叠但不崩溃，见第 3 节） | 双端通用 | 字节码审计 | 可共存（功能重叠） |
+| **NuclearCraft / Blood Magic / BiblioCraft / Psi / Twilight Forest / Neat / FirstAid / MineColonies** | `2.19c` / `2.4.3` / `2.4.6` / `r1.1-78.2` / `3.11.1021` / `1.4-17` / `1.6.22` / `0.11.841` | 均使用标准 `FontRenderer` / `GuiScreen` 管线，零 Mixin/ASM 冲突 | 双端通用 | 字节码审计 | 已通过 |
+
+### 2.4 第四批（专项补充：ModularUI 1 & 2、The One Probe、Celeritas、输入法模组）
+
+| 模组 | 审计版本 | 接入/兼容方式 | Forge / Cleanroom 差异 | 验证方式 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **GregTech CEu（内置 ModularUI 1）** | `2.8.10-beta` | `Widget.drawHoveringText` 原生调用 `GuiUtils.drawHoveringText`，无需 Late Mixin | 双端通用 | 字节码审计 | 已通过 |
+| **ModularUI 2** | `2.5.1` | `RichTooltipEvent.Pre` 继承 `RenderTooltipEvent.Pre`，自动接入圆角 Tooltip；`MinecraftMixin` / `ClassTransformer` 无冲突 | 双端通用 | 字节码审计 | 已通过（注 1） |
+| **The One Probe (TOP)** | `1.4.28` | 纯 Forge HUD 覆盖层；`TextLayoutEngine` 主动开启 `GL_BLEND` 抵消 `RenderHelper.renderText` 的 `disableBlend` | 双端通用 | 字节码审计 | 已通过 |
+| **Celeritas (`forge122`)** | `stonecutter` 主线源码 | 核查全部 40 份 Mixin，仅涉渲染/区块与自定义视频设置页，零字体/Tooltip/滚动/模糊冲突 | Forge 为主（Cleanroom 另见上游支持） | 源码审计 | 已通过 |
+| **IMBlocker / CocoaInput / InputFix** | 1.12.2 生态 | `MixinGuiTextField` 不拦截 `setFocused`，与焦点触发式 IME 管理无冲突；Cleanroom 由 SDL3 原生接管输入 | Forge 需外挂 IME 模组；Cleanroom 原生 SDL3 | 机制与源码核查 | 已通过 |
+
 > 注 1：**ModularUI `3.1.6` + Hwyla `1.8.26-B41` 上游冲突说明**：在 ModularUI 3 界面（如精妙背包）内查看物品时模组名会出现两次，并非 Modern UI 引起。原因是 `com.cleanroommc.modularui.api.MCHelper.getItemToolTip` 在调用原版 `GuiScreen.getItemToolTip`（触发 `ItemTooltipEvent`，由 Hwyla 附加第 1 个模组名）后，**仅检查了是否安装 `modnametooltip`** 而未检查 `waila` / 末尾去重，直接无条件追加了第 2 个模组名。
 
 ---
@@ -90,10 +119,24 @@
 - **Tooltip 接管**：`journeymap.client.ui.component.JmUI.drawHoveringText(List, int, int, FontRenderer)` 硬编码 9 次 `drawGradientRect` 绕过 `GuiUtils`。已通过零依赖 Late Mixin `MixinJourneyMapJmUI` 接管至 Modern UI Tooltip 管线。
 - **全屏地图模糊避让**：`BlurHandler` 内置跳过 `journeymap.client.ui.fullscreen.Fullscreen` 与 `MapChat`。
 
-### ModularUI 3 (`3.1.6`) & Retro-Sophisticated-Backpacks (`1.1.7`)
-- ModularUI 3 的 `RichTooltipEvent.Pre` 直接继承 `net.minecraftforge.client.event.RenderTooltipEvent.Pre`，默认自动接入圆角 SDF Tooltip 与 AppleSkin 内嵌食物条。
-- 建议保持 `modularui.cfg` 中 `replaceVanillaTooltips=false`，避免反向抢占原版 Tooltip。
-- 若部分 ModularUI 3 控件在 `RichTooltip` 中混入非文本图形组件（`IDrawable`），经 `RenderTooltipEvent.Pre` 接管时仅渲染文本行。
+### Immersive Engineering (`0.12-98`) & McJtyLib / RFTools (`3.5.4` / `7.73`)
+- **Immersive Engineering**：电弧炉、装配机、温室（Belljar）、发酵机、精炼厂等机器界面的流体/能量槽均调用 `blusunrize.immersiveengineering.client.ClientUtils.drawHoveringText`（硬编码 9 次 `drawGradientRect`）。已通过零依赖 Late Mixin `MixinIEClientUtils` 接管至 `GuiUtils.drawHoveringText`，自动启用 Modern UI 圆角提示框。
+- **McJtyLib / RFTools**：`mcjty.lib.gui.GenericGuiContainer.drawHoveringText(List<String>, List<ItemStack>, int, int, FontRenderer)` 绕过了 `GuiUtils`。已通过零依赖 Late Mixin `MixinMcJtyGenericGuiContainer` 接管纯文本提示（`items == null || items.isEmpty()`），同时对包含内嵌物品图标（`@` 标记）的提示安全放行给原渲染器，兼顾美观与零回归。
+
+### EnderCore / EnderIO、Brandon's Core / Draconic Evolution、Actually Additions、Extra Utilities 2
+- 经字节码核查，`EnderCore.GuiContainerBase.drawHoveringToolTipText`、`Brandon's Core.GuiHelper.drawHoveringText`、`Actually Additions` 全部控件及 `Extra Utilities 2.DynamicGui` 均原生走 `GuiUtils.drawHoveringText` 或 `GuiScreen.drawHoveringText`，零侵入即享 Modern UI 圆角 Tooltip。
+- **Ice and Fire & Electroblob's Wizardry**：两者的特殊状态着色器均先校验 `EntityRenderer.getShaderGroup().getShaderGroupName()` 再停用，不会误关 `BlurHandler` 的 `modernui_blur.json`；`BlurHandler` 同样只在 `shaderGroup == null` 时加载、只在 `shaderGroup == mBlurGroup` 时停用，双向互不干扰。
+- **TipTheScales (`1.0.4`)**：通过 `GuiOpenEvent` 将视频设置替换为自带 GUI Scale 滑块的 `GuiNewVideoSettings`，与 Modern UI 的 `MixinGuiOptionsRowList` 滑块功能重叠；两者无崩溃冲突，但安装 Modern UI 后可移除 TipTheScales 精简模组列表。
+
+### ModularUI 1 (GTCEu `2.8.10-beta`)、ModularUI 2 (`2.5.1`) 与 ModularUI 3 (`3.1.6`)
+- **ModularUI 1（GregTech CEu `2.8.10-beta` 内置）**：经字节码核查，`gregtech.api.gui.Widget.drawHoveringText` 与 1.7.10 的 GT5u 不同，**已直接调用 Forge 的 `GuiUtils.drawHoveringText`**，因此无需额外 Late Mixin 即可原生获得 Modern UI 圆角 Tooltip。
+- **ModularUI 2 (`2.5.1`) & ModularUI 3 (`3.1.6`)**：两代的 `RichTooltipEvent.Pre` 均直接继承 `net.minecraftforge.client.event.RenderTooltipEvent.Pre`，默认自动接入圆角 SDF Tooltip 与 AppleSkin 内嵌食物条；`ModularUI 2.5.1` 的 `MinecraftMixin`（仅驱动内部 60fps 计时器）与 `ClassTransformer`（仅针对 AE2 `PacketUtil`）均与 Modern UI 零冲突。
+- **共同注意项**：建议保持 `modularui.cfg` 中 `replaceVanillaTooltips=false`；且 `2.5.1` 与 `3.1.6` 的 `MCHelper.getItemToolTip` 均存在“仅检测 `modnametooltip` 未检测 `waila`”的上游重复模组名问题（见注 1）；若控件在 `RichTooltip` 中混入非文本图形组件（`IDrawable`），经 `RenderTooltipEvent.Pre` 接管时仅渲染文本行。
+
+### The One Probe (`1.4.28`)、Celeritas (`forge122`) 与 IME 输入法模组
+- **The One Probe (TOP)**：无任何 Mixin 或 ASM。`RenderHelper.renderText` 在调用 `mc.fontRenderer.drawStringWithShadow` 前显式执行了 `GlStateManager.disableBlend()`；已核实 `TextLayoutEngine` 绘制字形前会主动保存并开启 `GL_BLEND` 与独立 Alpha 混合函数，因此 TOP 悬浮面板文本渲染清晰、不会出现黑底块。TOP 通过投影矩阵（`GlStateManager.ortho`）实现 `tooltipScale` 缩放，默认倍率 `1.0` 下与现代文本引擎完美契合。
+- **Celeritas (`forge122` 源码审计)**：核查 `git.taumc.org/embeddedt/celeritas` 全部 40 份 1.12.2 Mixin：`MinecraftMixin` 仅在 `runTick` 做 `RenderAheadManager`、`MixinEntityRenderer` 仅重定向 `renderRainSnow` 的 `fancyGraphics`、`MixinGuiOptions` 将视频设置按钮切换为 `CeleritasVideoOptionsScreen`。完全不触碰 `FontRenderer`、`GuiScreen`、`ScaledResolution`、`GuiSlot`、`GuiScrollingList` 或 `ShaderGroup`，零冲突（注：安装 Celeritas 后视频设置页由 Celeritas 接管，可在 Celeritas 视频页或 Modern UI `Ctrl+K` 中心调整 GUI 缩放）。
+- **IMBlocker / CocoaInput / InputFix（中文输入法）**：`MixinGuiTextField` 仅挂接 `setText` / `writeText` / `deleteFromCursor` / `textboxKeyTyped` / `setCursorPosition`，不拦截 `setFocused`，因此与 `IMBlocker` 的焦点切换 IME 机制及 `CocoaInput` 完全兼容。Cleanroom 端由 SDL3 原生处理文本输入事件（`SimpleScreen` / `MenuScreen` 通过 `mHost.onCharTyped` 接收字符），无需传统 LWJGL 2 InputFix。
 
 ### Quark (`r1.6-179`) & Botania (`r1.10-364.4`)
 - Quark 的 `VisualStatDisplay`、`ShulkerBoxTooltip`、`MapTooltip` 及 Botania 的 `TooltipAdditionDisplayHandler` 均监听 `RenderTooltipEvent.PostBackground/PostText` 并使用事件坐标；`TooltipRenderer` 已在发事件前同步施加 `exactPositioning` 子像素偏移与滚动平移，彻底消除相对抖动。
@@ -118,16 +161,10 @@
 
 ---
 
-## 4. 后续待扩展与回归计划
-
-### 待补充审计的外部模组
-- **ModularUI 1 & 2**（GregTech CEu / GTCEu 2.8+）
-- **The One Probe (TOP)**（准星 HUD 面板与自定义字体测量）
-- **InputFix / CocoaInput / IMBlocker**（中英文 IME 在 Forge LWJGL 2 与 Cleanroom SDL3 下的输入交互）
-- **Celeritas**（新版 Sodium 1.12.2 移植，核查渲染管线与文字/光影状态）
+## 4. 后续专项实测与回归计划
 
 ### 专项实测回归项
-- **CoFHCore / Thaumcraft 6 / JourneyMap 实机联测**：验证三个 Late Mixin 在 Enigmatica 2 Expert / MC Eternal 环境下的实际 Tooltip 效果。
+- **5 个 Late Mixin 实机联测**：在 Enigmatica 2 Expert / MC Eternal 环境下实机截图验证 **CoFHCore**、**Thaumcraft 6**、**JourneyMap**、**Immersive Engineering**、**McJtyLib / RFTools** 的 Tooltip 视觉效果。
 - **OptiFine 1.12.2 + 常见光影包**：界面内实时开关光影时验证 `BlurHandler` 自动切换与文字渲染。
-- **Cleanroom + Java 25 多模组实测**：验证上述模组在 Cleanroom + SDL3 环境下的实机表现。
+- **Cleanroom + Java 25 多模组实测**：验证上述高相关性模组在 Cleanroom + SDL3 环境下的实机表现与中文输入法体验。
 - **独立服务端（Dedicated Server）**：验证 `ModernUILateMixins` 与 `CompatMixinPlugin` 在服务端完全跳过、干净启动与停服。
