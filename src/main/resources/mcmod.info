@@ -3,19 +3,19 @@
 	"modList": [{
 		"modid": "${modId}",
 		"name": "${modName}",
-		"description": "Unofficial Minecraft 1.7.10 port of Modern UI: blurred and animated screen backgrounds, modern tooltips, TrueType text engine with color emoji, smooth scrolling, and quality-of-life improvements.",
+		"description": "Unofficial Minecraft 1.7.10 port of Modern UI for Forge (Java 8) and LWJGL3ify (Java 17-25): TrueType/OpenType text engine with color emoji and GTNH RGB/gradient codes, rounded SDF tooltips, blurred animated backgrounds, smooth scrolling, and broad 1.7.10/GTNH mod compatibility.",
 		"version": "${modVersion}",
 		"mcversion": "${minecraftVersion}",
 		"url": "https://github.com/U15383319/ModernUI-MC-Unofficial",
 		"updateUrl": "",
 		"authorList": ["Gvxwsur"],
-		"credits": "Unofficial 1.7.10 port based on Modern UI by BloCamLimb (LGPL-3.0-or-later). Emoji assets from Google Noto Emoji (Apache-2.0). Bundled fonts under OFL-1.1.",
+		"credits": "Unofficial 1.7.10 port based on Modern UI by BloCamLimb (LGPL-3.0-or-later). Built with GTNHGradle & UniMixins. Emoji assets from Google Noto Emoji (Apache-2.0). Bundled fonts under OFL-1.1.",
 		"logoFile": "assets/modernui/logo.png",
 		"screenshots": [],
 		"parent": "",
 		"requiredMods": ["unimixins"],
 		"dependencies": ["unimixins"],
 		"dependants": [],
-		"useDependencyInformation": false
+		"useDependencyInformation": true
 	}]
 }
