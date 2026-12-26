@@ -28,13 +28,15 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Smooth scrolling for vanilla selection lists.
+ * Uses {@code @Inject} at priority 1100 instead of {@code @Redirect} so mods such as
+ * Universal Tweaks ({@code UTGuiSlotMixin}) can still locate {@code Mouse.getEventDWheel()}
+ * and cleanly take precedence if their own smooth scrolling is explicitly enabled.
  */
-@Mixin(GuiSlot.class)
+@Mixin(value = GuiSlot.class, priority = 1100)
 public abstract class MixinGuiSlot implements ScrollController.IListener {
 
     @Shadow
@@ -50,11 +52,15 @@ public abstract class MixinGuiSlot implements ScrollController.IListener {
     @Unique
     private float modernUI$lastApplied;
 
-    @Redirect(method = "handleMouseInput",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I", remap = false))
-    private int onGetEventDWheel() {
+    @Inject(method = "handleMouseInput",
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I", remap = false),
+            cancellable = true)
+    private void onHandleMouseWheel(CallbackInfo ci) {
+        if (!ClientEventHandler.sSmoothScrolling) {
+            return;
+        }
         int wheel = Mouse.getEventDWheel();
-        if (wheel != 0 && ClientEventHandler.sSmoothScrolling) {
+        if (wheel != 0) {
             ScrollController controller = modernUI$scrollController;
             if (controller == null) {
                 modernUI$scrollController = controller = new ScrollController(this);
@@ -63,10 +69,8 @@ public abstract class MixinGuiSlot implements ScrollController.IListener {
             }
             controller.setMaxScroll(getMaxScroll());
             controller.scrollBy(Math.round(-wheel / 120.0f * 40));
-            // consumed
-            return 0;
         }
-        return wheel;
+        ci.cancel();
     }
 
     @Inject(method = "drawScreen", at = @At("HEAD"))

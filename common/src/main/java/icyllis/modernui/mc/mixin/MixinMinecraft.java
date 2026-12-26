@@ -20,19 +20,21 @@ package icyllis.modernui.mc.mixin;
 
 import icyllis.modernui.mc.client.BlurHandler;
 import icyllis.modernui.mc.client.WindowModeHandler;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(Minecraft.class)
+@Mixin(value = Minecraft.class, priority = 900)
 public abstract class MixinMinecraft {
 
-    /**
-     * Limit the framerate when the window is inactive or minimized.
-     */
+    @Shadow
+    public GameSettings gameSettings;
+
     /**
      * F11 toggles between the borderless mode and a normal window, if a borderless mode is selected.
      */
@@ -43,11 +45,19 @@ public abstract class MixinMinecraft {
         }
     }
 
-    @Inject(method = "getLimitFramerate", at = @At("RETURN"), cancellable = true)
+    /**
+     * Limit the framerate when the window is inactive or minimized.
+     * Injected at HEAD with priority 900 so mods that return early from {@code getLimitFramerate}
+     * (e.g. Universal Tweaks {@code UTUncapFPSMixin}) cannot bypass inactive throttling.
+     */
+    @Inject(method = "getLimitFramerate", at = @At("HEAD"), cancellable = true)
     private void onGetLimitFramerate(CallbackInfoReturnable<Integer> cir) {
         int limit = BlurHandler.getInactiveFramerateLimit();
-        if (limit > 0 && limit < cir.getReturnValueI()) {
-            cir.setReturnValue(limit);
+        if (limit > 0) {
+            int gameLimit = this.gameSettings != null ? this.gameSettings.limitFramerate : 260;
+            if (gameLimit >= 260 || limit < gameLimit) {
+                cir.setReturnValue(limit);
+            }
         }
     }
 }

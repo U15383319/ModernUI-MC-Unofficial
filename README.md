@@ -10,8 +10,8 @@ Two separate JAR files are distributed for Minecraft 1.12.2. Install **only one*
 
 | Edition | Artifact | Release Channel | Environment | Mod Dependencies |
 |---|---|---|---|---|
-| **Forge** | `modernui-forge-1.12.2-1.0.1.jar` | Release | Minecraft 1.12.2 Forge + **Java 8** | **[MixinBooter](https://www.curseforge.com/minecraft/mc-mods/mixinbooter) ≥ 8.0** (required) |
-| **Cleanroom** | `modernui-cleanroom-1.12.2-1.0.1.jar` | Beta | **[Cleanroom Loader](https://github.com/CleanroomMC/Cleanroom) ≥ 0.7.0-alpha** (built on `0.7.14-alpha`) + **Java 25** | **None** (Cleanroom natively provides Mixin / MixinBooter compatibility; `modernui-core` and `Arc3D` are bundled in the JAR) |
+| **Forge** | `modernui-forge-1.12.2-1.0.2.jar` | Release | Minecraft 1.12.2 Forge + **Java 8** | **[MixinBooter](https://www.curseforge.com/minecraft/mc-mods/mixinbooter) ≥ 8.0** (required) |
+| **Cleanroom** | `modernui-cleanroom-1.12.2-1.0.2.jar` | Beta | **[Cleanroom Loader](https://github.com/CleanroomMC/Cleanroom) ≥ 0.7.0-alpha** (built on `0.7.14-alpha`) + **Java 25** | **None** (Cleanroom natively provides Mixin / MixinBooter compatibility; `modernui-core` and `Arc3D` are bundled in the JAR) |
 
 > Note: Cleanroom 0.6.x uses GLFW, whereas Cleanroom 0.7.0+ migrated to SDL3. The Cleanroom edition strictly requires Cleanroom `0.7.0-alpha` or newer.
 
@@ -62,14 +62,14 @@ This repository contains two independent Gradle projects sharing code from `comm
 ```bash
 cd forge
 ./gradlew clean build
-# Output: forge/build/libs/modernui-forge-1.12.2-1.0.1.jar
+# Output: forge/build/libs/modernui-forge-1.12.2-1.0.2.jar
 ```
 
 ### Build Cleanroom Edition
 ```bash
 cd cleanroom
 ./gradlew clean build
-# Output: cleanroom/build/libs/modernui-cleanroom-1.12.2-1.0.1.jar (version derived from Git tag, e.g. 1.0.1-beta)
+# Output: cleanroom/build/libs/modernui-cleanroom-1.12.2-1.0.2.jar (version derived from Git tag, e.g. 1.0.2-beta)
 ```
 
 ### Development Self-Tests

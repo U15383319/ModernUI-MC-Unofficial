@@ -2,6 +2,14 @@
 
 All notable changes to **Modern UI: Rewind** (Minecraft 1.12.2) are documented in this file.
 
+## [1.0.2] (Forge Release / Cleanroom Beta) - 2026-12-26
+
+### Compatibility & Bug Fixes
+- **Universal Tweaks Smooth Scrolling Coexistence**: Replaced `@Redirect` on `Mouse.getEventDWheel()` in `MixinGuiScrollingList` (`@ModifyVariable` on stored wheel slot) and `MixinGuiSlot` (`@Inject` at priority `1100`), preventing Mixin launch crashes and double-scrolling when Universal Tweaks' Smooth Scrolling is enabled.
+- **Universal Tweaks Uncap FPS & Inactive Throttling**: Moved `MixinMinecraft.onGetLimitFramerate` to `HEAD` (priority `900`) so inactive/minimized framerate throttling is no longer bypassed when Universal Tweaks' `Uncap FPS` is active.
+- **Shaderpack & Fullscreen Map Blur Avoidance**: Updated `BlurHandler` to check `ModernUI.areShadersEnabled()` before loading `ShaderGroup` (automatically disabling vanilla blur post-processing while shaders are active) and to skip opaque fullscreen map screens (`Xaero's World Map`, `JourneyMap`) out of the box.
+- **Compatibility Matrix**: Added `COMPATIBILITY.md` documenting audited 1.12.2 mods, runtime environments, known upstream conflicts, and planned compatibility audits.
+
 ## [1.0.1] (Forge Release / Cleanroom Beta) - 2026-12-25
 
 ### Improvements & Bug Fixes

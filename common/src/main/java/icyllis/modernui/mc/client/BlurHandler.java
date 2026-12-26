@@ -127,8 +127,11 @@ public enum BlurHandler {
 
         boolean blocked = false;
         if (hasScreen && sBlurEffect) {
+            if (ModernUI.areShadersEnabled() || isBuiltinExcludedScreen(nextScreen)) {
+                blocked = true;
+            }
             java.util.function.Predicate<GuiScreen> filter = sShouldBlurScreen;
-            if (filter != null && !filter.test(nextScreen)) {
+            if (!blocked && filter != null && !filter.test(nextScreen)) {
                 blocked = true;
             }
             if (!blocked) {
@@ -177,7 +180,21 @@ public enum BlurHandler {
         mHasScreen = hasScreen;
     }
 
+    /**
+     * Skips blur post-processing on opaque fullscreen map screens (Xaero's World Map, JourneyMap)
+     * without requiring hard dependencies or user blacklist configuration.
+     */
+    private static boolean isBuiltinExcludedScreen(@Nonnull GuiScreen screen) {
+        String name = screen.getClass().getName();
+        return "xaero.map.gui.GuiMap".equals(name)
+                || "journeymap.client.ui.fullscreen.Fullscreen".equals(name)
+                || "journeymap.client.ui.fullscreen.MapChat".equals(name);
+    }
+
     private void loadBlur() {
+        if (ModernUI.areShadersEnabled()) {
+            return;
+        }
         EntityRenderer gr = Minecraft.getMinecraft().entityRenderer;
         if (gr.getShaderGroup() == null) {
             gr.loadShader(BLUR_POST_EFFECT);
@@ -332,11 +349,13 @@ public enum BlurHandler {
 
     // INTERNAL HOOK, replaces the vanilla gradient of GuiScreen.drawWorldBackground()
     public void drawScreenBackground(@Nonnull GuiScreen screen, int x1, int y1, int x2, int y2) {
-        if (mBlurring && mBlurGroup == null || mBlurGroup != null &&
+        if (mBlurring && ModernUI.areShadersEnabled()) {
+            stopBlur();
+        } else if (mBlurring && mBlurGroup == null || mBlurGroup != null &&
                 Minecraft.getMinecraft().entityRenderer.getShaderGroup() == null) {
             // lazy loading, or re-blur after resources (including shaders) reloaded
             mBlurGroup = null;
-            if (OpenGlHelper.shadersSupported) {
+            if (OpenGlHelper.shadersSupported && !ModernUI.areShadersEnabled()) {
                 loadBlur();
                 updateRadius(mBlurRadius);
             }

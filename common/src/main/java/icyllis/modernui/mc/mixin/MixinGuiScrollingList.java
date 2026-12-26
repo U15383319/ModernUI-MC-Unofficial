@@ -21,14 +21,13 @@ package icyllis.modernui.mc.mixin;
 import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.ScrollController;
 import net.minecraftforge.fml.client.GuiScrollingList;
-import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -65,10 +64,13 @@ public abstract class MixinGuiScrollingList implements ScrollController.IListene
         return Math.max(0, getContentHeight() - (bottom - top - 4));
     }
 
-    @Redirect(method = "handleMouseInput",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I"))
-    private int onGetEventDWheel() {
-        int wheel = Mouse.getEventDWheel();
+    /**
+     * Intercepts the stored {@code scroll} local variable (slot 4) after {@code Mouse.getEventDWheel()}
+     * instead of using {@code @Redirect}, preventing hard Mixin conflicts with mods such as
+     * Universal Tweaks ({@code UTGuiScrollingListMixin}) that redirect {@code Mouse.getEventDWheel()}.
+     */
+    @ModifyVariable(method = "handleMouseInput", at = @At("STORE"), index = 4)
+    private int onStoreScrollWheel(int wheel) {
         if (wheel != 0 && ClientEventHandler.sSmoothScrolling) {
             ScrollController controller = modernUI$scrollController;
             if (controller == null) {
