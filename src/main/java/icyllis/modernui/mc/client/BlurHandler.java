@@ -99,6 +99,9 @@ public enum BlurHandler {
             if (filter != null && !filter.test(nextScreen)) {
                 blocked = true;
             }
+            if (!blocked && isOpaqueMapScreen(nextScreen)) {
+                blocked = true;
+            }
             if (!blocked) {
                 final Class<?> t = nextScreen.getClass();
                 for (Class<?> c : mBlacklist) {
@@ -143,6 +146,13 @@ public enum BlurHandler {
             mFadingIn = false;
         }
         mHasScreen = hasScreen;
+    }
+
+    private static boolean isOpaqueMapScreen(@Nonnull GuiScreen screen) {
+        String name = screen.getClass().getName();
+        return "journeymap.client.ui.fullscreen.Fullscreen".equals(name)
+                || "journeymap.client.ui.fullscreen.MapChat".equals(name)
+                || "xaero.map.gui.GuiMap".equals(name);
     }
 
     @Nullable

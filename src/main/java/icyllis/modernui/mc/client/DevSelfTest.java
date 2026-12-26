@@ -261,8 +261,28 @@ public final class DevSelfTest {
         drawCompatMui2TooltipIfPresent(event.gui);
         drawCompatMui1TooltipIfPresent(event.gui);
         drawCompatThaumcraftTooltipIfPresent(event.gui);
+        drawCompatBetterQuestingTooltipIfPresent(event.gui);
         drawCompatAppleCoreTooltipIfPresent(event.gui);
         drawCompatWailaOverlayIfPresent();
+    }
+
+    private static void drawCompatBetterQuestingTooltipIfPresent(GuiScreen gui) {
+        try {
+            Class<?> renderUtils = Class.forName("betterquesting.api.utils.RenderUtils");
+            Method draw = renderUtils.getMethod("drawHoveringText",
+                    ItemStack.class, List.class, int.class, int.class, int.class, int.class, int.class,
+                    net.minecraft.client.gui.FontRenderer.class);
+            ItemStack book = new ItemStack(Items.enchanted_book);
+            List<String> lines = Arrays.asList(
+                    "\u00a7dBetterQuesting Quest",
+                    "\u00a77Styled via MixinBetterQuestingRenderUtils");
+            draw.invoke(null, book, lines, gui.width / 2 + 20, 134, gui.width, gui.height, 200,
+                    Minecraft.getMinecraft().fontRenderer);
+        } catch (ClassNotFoundException ignored) {
+            // BetterQuesting not loaded
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test BetterQuesting tooltip failed", t);
+        }
     }
 
     private static void drawCompatAppleCoreTooltipIfPresent(GuiScreen gui) {

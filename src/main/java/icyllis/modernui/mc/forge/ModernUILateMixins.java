@@ -74,6 +74,33 @@ public final class ModernUILateMixins implements ILateMixinLoader {
                 && cl.getResource("thaumcraft/client/lib/UtilsFX.class") != null) {
             mixins.add("MixinThaumcraftUtilsFX");
         }
+        if (loadedMods.contains("betterquesting")
+                && cl.getResource("betterquesting/api/utils/RenderUtils.class") != null) {
+            mixins.add("MixinBetterQuestingRenderUtils");
+        }
+        if (loadedMods.contains("Forestry")
+                && cl.getResource("forestry/core/gui/GuiUtil.class") != null) {
+            mixins.add("MixinForestryGuiUtil");
+        }
+        if (loadedMods.contains("TConstruct")
+                && cl.getResource("tconstruct/smeltery/gui/SmelteryGui.class") != null) {
+            mixins.add("MixinSmelteryGui");
+        }
+        if (loadedMods.contains("Mantle")
+                && cl.getResource("mantle/client/SmallFontRenderer.class") != null) {
+            mixins.add("MixinMantleSmallFontRenderer");
+        }
+        if (loadedMods.contains("journeymap")) {
+            if (cl.getResource("journeymap/client/ui/component/JmUI.class") != null) {
+                mixins.add("MixinJourneyMap5JmUI");
+            }
+            if (cl.getResource("journeymap/client/ui/component/screens/JmUI.class") != null) {
+                mixins.add("MixinJourneyMapJmUI");
+            }
+            if (cl.getResource("journeymap/client/ui/component/screens/JmUILegacy.class") != null) {
+                mixins.add("MixinJourneyMapJmUILegacy");
+            }
+        }
         if (!mixins.isEmpty()) {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Enabled late compatibility mixins: {}", mixins);
         }
