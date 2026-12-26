@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Unofficial Minecraft 1.7.10 port of Modern UI for LWJGL3ify 3.x (Java 21/25 + SDL3): full Modern UI 3.13.0 framework & Arc3D Granite, Material 3 settings center, SDF Modern Text Engine with GTNH RGB/gradient codes, rounded SDF tooltips, blurred backgrounds, and broad 1.7.10/GTNH mod compatibility.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/U15383319/ModernUI-MC-Unofficial",
+		"updateUrl": "",
+		"authorList": ["Gvxwsur"],
+		"credits": "Unofficial 1.7.10 port based on Modern UI by BloCamLimb (LGPL-3.0-or-later). Bundles modernui-core & Arc3D (LGPL-3.0-or-later). Built with GTNHGradle & UniMixins. Emoji assets from Google Noto Emoji (Apache-2.0). Bundled fonts under OFL-1.1.",
+		"logoFile": "assets/modernui/logo.png",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": ["unimixins", "lwjgl3ify"],
+		"dependencies": ["unimixins", "lwjgl3ify"],
+		"dependants": [],
+		"useDependencyInformation": true
+	}]
+}

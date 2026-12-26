@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8.5-GTNH",
+  "package": "icyllis.modernui.mc.lwjgl3ify.mixin",
+  "refmap": "mixins.modernui.refmap.json",
+  "target": "@env(DEFAULT)",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinClipboard",
+    "MixinCore",
+    "MixinEmojiFont",
+    "MixinEntityRenderer",
+    "MixinModernUI",
+    "MixinPointerIcon",
+    "MixinRasterTextStep"
+  ]
+}

@@ -1,18 +1,18 @@
 # Minecraft 1.7.10 Compatibility Matrix (`Modern UI: Rewind`)
 
-本文档记录 `Retro-ModernUI-MC` 1.7.10 分支已完成的兼容适配、逐项检查维度与实测状态。  
-所有第三方模组适配均采用 **零强依赖** 设计（生产包仅要求 `UniMixins`）：可选模组通过 `ModernUILateMixins`（`ILateMixinLoader` + 类资源探测）或安全反射按需激活。
+本文档记录 `Retro-ModernUI-MC` 1.7.10 分支（**Forge 通用版**与 **LWJGL3ify 3.x 完整框架版**双端架构）已完成的兼容适配、逐项检查维度与实测状态。  
+所有第三方模组适配均位于共享模块 `common/`，采用 **零强依赖** 设计（Forge 版仅要求 `UniMixins`，LWJGL3ify 版仅要求 `UniMixins` + `LWJGL3ify 3.x`）：可选模组通过 `ModernUILateMixins`（`ILateMixinLoader` + 类资源探测）或安全反射按需激活。
 
 ---
 
-## 1. 运行环境验证
+## 1. 双端运行环境验证
 
-| 运行环境 | 测试配置 | 检查项目 | 状态 |
+| 版本 / 运行环境 | 测试配置 | 检查项目 | 状态 |
 | :--- | :--- | :--- | :--- |
-| **Java 25 + LWJGL3ify** | Forge `10.13.4.1614`, LWJGL3ify `3.0.33`, UniMixins `0.3.1` | 21 个主流模组包（53 个活跃 Mod 容器）同环境联测、矢量字体与彩色 Emoji、11 套 Tooltip 体系同屏渲染、配置中心 UI、模糊背景 | 已实测通过 |
-| **Java 8 原生 Forge** | Forge `10.13.4.1614`, UniMixins `0.3.1`（Jabel 单包 Java 8 字节码） | 核心客户端启动、字体渲染、Tooltip、配置界面基础验证 | 已实测通过（核心包） |
-| **独立服务端（Dedicated Server）** | `runServer --args=nogui` | `@SideOnly` 隔离、避免客户端资源重载 Lambda 污染 `@Mod` 主类、干净启动并停服 | 已实测通过 |
-| **生产混淆包（SRG）** | `./gradlew build`（无 `-PcompatTest`） | `checkstyleMain`、`reobfJar`、`javap` 核查全部 Early/Late Mixin 的 SRG 字段与方法映射 | 已持续验证 |
+| **LWJGL3ify 3.x 完整框架版（Java 25 + SDL3）** | Forge `10.13.4.1614`, LWJGL3ify `3.0.33`, UniMixins `0.3.1`, `modernui-core 3.13.0` + `Arc3D Granite` | Material 3 设置中心全 5 页签/上下文菜单/颜色选择器/开发诊断/音乐播放器、`ModernTextEngine` SDF 2D/3D/描边与 GTNH `§x`/`§g` 渐变、`ContainerMenuView`、21 模组包（53 活跃 Mod 容器）+ 19 个 Late Mixin 联测 | 已实测通过 |
+| **Forge 通用版（Java 25 + LWJGL3ify / Java 8 原生 Forge）** | Forge `10.13.4.1614`, UniMixins `0.3.1`（Jabel Java 8 字节码） | 21 模组包（53 活跃 Mod 容器）同环境联测、矢量字体与彩色 Emoji、11 套 Tooltip 体系同屏渲染、Classic 配置中心 UI、模糊背景 | 已实测通过 |
+| **独立服务端（Dedicated Server）** | `forge/gradlew runServer --args=nogui` | `@SideOnly` 与 `Side.CLIENT` 隔离、避免客户端资源重载 Lambda 污染 `@Mod` 主类、干净启动并停服 | 已实测通过 |
+| **双端生产混淆包（SRG）** | `forge/gradlew build` + `lwjgl3ify/gradlew build`（无 `-PcompatTest`） | `checkstyleMain`、`shadowJar`（ICU4J/SLF4J/fastutil 重定位与裁剪）、`reobfJar`、`javap` 与 `refmap` 核查全部 Early/Framework/Late Mixin 的 SRG 映射 | 已持续验证 |
 
 ---
 
