@@ -58,6 +58,14 @@ public final class ModernUILateMixins implements ILateMixinLoader {
                 && cl.getResource("com/cleanroommc/modularui/drawable/GuiDraw.class") != null) {
             mixins.add("MixinModularUI2GuiDraw");
         }
+        if (loadedMods.contains("Waila")
+                && cl.getResource("mcp/mobius/waila/overlay/OverlayRenderer.class") != null) {
+            mixins.add("MixinWailaOverlayRenderer");
+        }
+        if (loadedMods.contains("Thaumcraft")
+                && cl.getResource("thaumcraft/client/lib/UtilsFX.class") != null) {
+            mixins.add("MixinThaumcraftUtilsFX");
+        }
         if (!mixins.isEmpty()) {
             ModernUI.LOGGER.info(ModernUI.MARKER, "Enabled late compatibility mixins: {}", mixins);
         }

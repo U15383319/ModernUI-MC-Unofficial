@@ -147,7 +147,7 @@ public final class DevSelfTest {
         step(this::idle, () -> {
             ModernUI.LOGGER.info(ModernUI.MARKER,
                     "Self test complete: textCache={}, atlases={}, resLevel={}, tooltipShader={}, "
-                            + "angelica={}, angelicaFont={}, angelicaHudCache={}, angelicaZoom={}, iris={}",
+                            + "angelica={}, angelicaFont={}, angelicaHudCache={}, angelicaZoom={}, iris={}, gtnhlibTooltip={}",
                     TextLayoutEngine.INSTANCE.getCacheSize(),
                     TextLayoutEngine.INSTANCE.getAtlasCount(),
                     TextLayoutEngine.INSTANCE.getResLevel(),
@@ -156,7 +156,8 @@ public final class DevSelfTest {
                     IrisApiIntegration.isAngelicaFontRendererEnabled(),
                     IrisApiIntegration.isAngelicaHudCachingEnabled(),
                     IrisApiIntegration.isAngelicaZoomEnabled(),
-                    IrisApiIntegration.isIrisApiLoaded());
+                    IrisApiIntegration.isIrisApiLoaded(),
+                    GTNHLibIntegration.isAvailable());
             GameSettings options = mc.gameSettings;
             options.pauseOnLostFocus = mPauseOnLostFocus;
             options.setSoundLevel(SoundCategory.MASTER, mMasterVolume);
@@ -256,6 +257,27 @@ public final class DevSelfTest {
 
         drawCompatNeiTooltipIfPresent(event.gui);
         drawCompatMui2TooltipIfPresent(event.gui);
+        drawCompatWailaOverlayIfPresent();
+    }
+
+    private static void drawCompatWailaOverlayIfPresent() {
+        try {
+            Class<?> tooltipCls = Class.forName("mcp.mobius.waila.overlay.Tooltip");
+            Class<?> rendererCls = Class.forName("mcp.mobius.waila.overlay.OverlayRenderer");
+            List<String> lines = Arrays.asList(
+                    "\u00a7fGrass Block",
+                    "\u00a7a\u2714 Currently Harvestable",
+                    "\u00a79\u00a7oMinecraft");
+            Object wailaTooltip = tooltipCls.getConstructor(List.class, ItemStack.class)
+                    .newInstance(lines, new ItemStack(Blocks.grass));
+            Method drawPreview = rendererCls.getDeclaredMethod("drawPreview", tooltipCls);
+            drawPreview.setAccessible(true);
+            drawPreview.invoke(null, wailaTooltip);
+        } catch (ClassNotFoundException ignored) {
+            // Waila not loaded in this test run
+        } catch (Throwable t) {
+            ModernUI.LOGGER.warn(ModernUI.MARKER, "Self test Waila overlay failed", t);
+        }
     }
 
     private static void drawCompatMui2TooltipIfPresent(GuiScreen gui) {

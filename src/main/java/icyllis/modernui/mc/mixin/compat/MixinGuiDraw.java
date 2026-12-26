@@ -18,7 +18,9 @@
 
 package icyllis.modernui.mc.mixin.compat;
 
+import codechicken.lib.colour.LocalizedColours;
 import codechicken.lib.gui.GuiDraw;
+import icyllis.modernui.mc.client.GTNHLibIntegration;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -95,6 +97,12 @@ public abstract class MixinGuiDraw {
             return;
         }
         Dimension display = GuiDraw.displaySize();
+        boolean isDefaultBorder =
+                (borderStart == GTNHLibIntegration.VANILLA_BORDER_START
+                        && borderEnd == GTNHLibIntegration.VANILLA_BORDER_END)
+                || (borderStart == LocalizedColours.TOOLTIP_BORDER_START
+                        && borderEnd == LocalizedColours.TOOLTIP_BORDER_END);
+        boolean hasCustomBorder = !isDefaultBorder && ((borderStart >>> 24) != 0 || (borderEnd >>> 24) != 0);
         try {
             // GuiDraw receives top-left text coords (typically mouseX + 12, mouseY - 12);
             // translate back to cursor coords so TooltipRenderer's positioning and sub-pixel
@@ -108,7 +116,10 @@ public abstract class MixinGuiDraw {
                     display.height,
                     -1,
                     effectiveFont,
-                    MODERNUI_CCL_RESOLVER);
+                    MODERNUI_CCL_RESOLVER,
+                    hasCustomBorder,
+                    borderStart,
+                    borderEnd);
         } finally {
             tipLineHandlers.clear();
             RenderHelper.enableGUIStandardItemLighting();

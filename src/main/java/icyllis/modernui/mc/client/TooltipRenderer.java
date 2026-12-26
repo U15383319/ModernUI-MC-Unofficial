@@ -142,8 +142,44 @@ public final class TooltipRenderer implements ScrollController.IListener {
     private String mLastSeenTitle;
     private boolean mUseSpectrum;
     private int mNumDrawsInThisFrame;
+    private boolean mHasCustomBorder;
 
     private TooltipRenderer() {
+    }
+
+    /**
+     * Normalizes a custom border color from vanilla/mod tooltip events (which often use 0x50 alpha)
+     * so it remains crisp and visible on Modern UI's thin SDF rounded stroke.
+     */
+    private static int normalizeBorderColor(int color) {
+        int a = color >>> 24;
+        if (a > 0 && a < 0xD0) {
+            return (0xE8 << 24) | (color & 0xFFFFFF);
+        }
+        return color;
+    }
+
+    private void applyCustomOrAdaptiveColor(@Nullable ItemStack stack, @Nonnull String title,
+                                            boolean primaryDraw,
+                                            boolean hasCustomBorder,
+                                            int borderStart, int borderEnd) {
+        if (hasCustomBorder) {
+            int top = normalizeBorderColor(borderStart);
+            int bottom = normalizeBorderColor(borderEnd);
+            mWorkStrokeColor[0] = top;
+            mWorkStrokeColor[1] = top;
+            mWorkStrokeColor[2] = bottom;
+            mWorkStrokeColor[3] = bottom;
+            mUseSpectrum = false;
+            mHasCustomBorder = true;
+            return;
+        }
+        if (!primaryDraw || mHasCustomBorder || stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
+            mHasCustomBorder = false;
+            mLastSeenItem = stack;
+            mLastSeenTitle = title;
+            computeWorkingColor(stack, title);
+        }
     }
 
     public void setActiveStack(@Nullable ItemStack stack) {
@@ -487,7 +523,8 @@ public final class TooltipRenderer implements ScrollController.IListener {
                             int screenWidth, int screenHeight,
                             int maxTextWidth,
                             @Nonnull FontRenderer font) {
-        drawTooltip(stack, textLines, mouseX, mouseY, screenWidth, screenHeight, maxTextWidth, font, null);
+        drawTooltip(stack, textLines, mouseX, mouseY, screenWidth, screenHeight, maxTextWidth,
+                font, null, false, 0, 0);
     }
 
     /**
@@ -500,6 +537,24 @@ public final class TooltipRenderer implements ScrollController.IListener {
                             int maxTextWidth,
                             @Nonnull FontRenderer font,
                             @Nullable CustomLineResolver customLineResolver) {
+        drawTooltip(stack, textLines, mouseX, mouseY, screenWidth, screenHeight, maxTextWidth,
+                font, customLineResolver, false, 0, 0);
+    }
+
+    /**
+     * Draws a Modern UI tooltip with optional custom visual line handlers and custom border colors
+     * from tooltip events (e.g. GTNHLib {@code RenderTooltipEvent}).
+     */
+    public void drawTooltip(@Nullable ItemStack stack,
+                            @Nonnull List<String> textLines,
+                            int mouseX, int mouseY,
+                            int screenWidth, int screenHeight,
+                            int maxTextWidth,
+                            @Nonnull FontRenderer font,
+                            @Nullable CustomLineResolver customLineResolver,
+                            boolean hasCustomBorder,
+                            int customBorderStart,
+                            int customBorderEnd) {
         if (textLines.isEmpty()) {
             return;
         }
@@ -530,13 +585,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
         }
 
         final String title = entries.get(0).text != null ? entries.get(0).text : "";
-        if (!primaryDraw) {
-            computeWorkingColor(stack, title);
-        } else if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
-            mLastSeenItem = stack;
-            mLastSeenTitle = title;
-            computeWorkingColor(stack, title);
-        }
+        applyCustomOrAdaptiveColor(stack, title, primaryDraw, hasCustomBorder, customBorderStart, customBorderEnd);
 
         boolean needsWrap = false;
         int titleLinesCount = entries.get(0).text != null ? 1 : 0;
@@ -759,6 +808,19 @@ public final class TooltipRenderer implements ScrollController.IListener {
                                        @Nullable List<String> lines,
                                        int x, int y,
                                        int width, int height) {
+        drawExternalBackground(stack, lines, x, y, width, height, false, 0, 0);
+    }
+
+    /**
+     * Draws only the Modern UI tooltip frame with an optional custom border color override.
+     */
+    public void drawExternalBackground(@Nullable ItemStack stack,
+                                       @Nullable List<String> lines,
+                                       int x, int y,
+                                       int width, int height,
+                                       boolean hasCustomBorder,
+                                       int customBorderStart,
+                                       int customBorderEnd) {
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -770,13 +832,7 @@ public final class TooltipRenderer implements ScrollController.IListener {
         if (lines != null && !lines.isEmpty() && lines.get(0) != null) {
             title = lines.get(0);
         }
-        if (!primaryDraw) {
-            computeWorkingColor(stack, title);
-        } else if (stack != mLastSeenItem || !title.equals(mLastSeenTitle)) {
-            mLastSeenItem = stack;
-            mLastSeenTitle = title;
-            computeWorkingColor(stack, title);
-        }
+        applyCustomOrAdaptiveColor(stack, title, primaryDraw, hasCustomBorder, customBorderStart, customBorderEnd);
         if (sBorderColorCycle > 0) {
             updateBorderColor();
         }
@@ -784,6 +840,97 @@ public final class TooltipRenderer implements ScrollController.IListener {
             drawVanillaBackground(x, y, width, height);
         }
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
+    /**
+     * Draws a Modern UI rounded SDF card spanning exact outer bounds {@code [x, x + w] x [y, y + h]}
+     * for HUD overlays such as Waila. Returns {@code false} if the SDF shader is unavailable.
+     */
+    public boolean drawOverlayBox(int x, int y, int w, int h, int bgColor, int grad1, int grad2) {
+        final int program = TooltipShader.getProgram();
+        if (program == 0 || w <= 0 || h <= 0) {
+            return false;
+        }
+        final float halfW = w * 0.5f;
+        final float halfH = h * 0.5f;
+        final float centerX = x + halfW;
+        final float centerY = y + halfH;
+        final float shadowRadius = Math.max(sShadowRadius, 0.00001f);
+
+        final int bgAlphaByte = bgColor >>> 24;
+        final float bgAlpha = bgAlphaByte > 0 ? (bgAlphaByte / 255.0f) : ((sFillColor[0] >>> 24) / 255.0f);
+
+        // Use Modern UI's border theme when Waila is at its default purple palette;
+        // honor user-customized Waila border gradients otherwise.
+        final boolean defaultWailaPalette = ((bgColor & 0xFFFFFF) == 0x100010)
+                && ((grad1 & 0xFFFFFF) == 0x5000FF);
+        int c0, c1, c2, c3;
+        if (defaultWailaPalette) {
+            if (sBorderColorCycle > 0) {
+                System.arraycopy(sStrokeColor, 0, mWorkStrokeColor, 0, 4);
+                updateBorderColor();
+                c0 = mActiveStrokeColor[0];
+                c1 = mActiveStrokeColor[1];
+                c2 = mActiveStrokeColor[2];
+                c3 = mActiveStrokeColor[3];
+            } else {
+                c0 = sStrokeColor[0];
+                c1 = sStrokeColor[1];
+                c2 = sStrokeColor[2];
+                c3 = sStrokeColor[3];
+            }
+        } else {
+            int top = normalizeBorderColor(grad1);
+            int bottom = normalizeBorderColor(grad2);
+            c0 = top;
+            c1 = top;
+            c2 = bottom;
+            c3 = bottom;
+        }
+
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+        final int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        GL20.glUseProgram(program);
+        GL20.glUniform4f(TooltipShader.uPushData0, halfW, halfH, sCornerRadius, sBorderWidth / 2f);
+        GL20.glUniform4f(TooltipShader.uPushData1,
+                sShadowAlpha * bgAlpha, 4f / shadowRadius, bgAlpha, 0.0f);
+        uniformColor(TooltipShader.uPushData2, c0);
+        uniformColor(TooltipShader.uPushData3, c1);
+        uniformColor(TooltipShader.uPushData4, c3);
+        uniformColor(TooltipShader.uPushData5, c2);
+
+        GL11.glPushMatrix();
+        GL11.glTranslatef(centerX, centerY, 0.0f);
+        float extent = sBorderWidth / 2f + 0.5f + shadowRadius * 1.2f;
+        float extentX = halfW + extent;
+        float extentY = halfH + extent;
+        Tessellator tess = Tessellator.instance;
+        tess.startDrawingQuads();
+        tess.addVertex(extentX, -extentY, 0.0);
+        tess.addVertex(-extentX, -extentY, 0.0);
+        tess.addVertex(-extentX, extentY, 0.0);
+        tess.addVertex(extentX, extentY, 0.0);
+        tess.draw();
+        GL11.glPopMatrix();
+
+        GL20.glUseProgram(prevProgram);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        return true;
+    }
+
+    private static void uniformColor(int location, int color) {
+        GL20.glUniform4f(location,
+                ((color >> 16) & 0xff) / 255f,
+                ((color >> 8) & 0xff) / 255f,
+                (color & 0xff) / 255f,
+                (color >>> 24) / 255f);
     }
 
     private boolean drawRoundedBackground(float tooltipX, float tooltipY,

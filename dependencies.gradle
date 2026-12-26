@@ -2,9 +2,15 @@
  * Add your dependencies here.
  */
 dependencies {
-    // Optional compile-time APIs for NEI / CodeChickenLib and ModularUI2 late-mixin integration
+    // Optional compile-time APIs for NEI / CodeChickenLib, ModularUI2, and Waila late-mixin integration
     compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.117-GTNH:dev")
     compileOnly("com.github.GTNewHorizons:ModularUI2:2.3.88-1.7.10:dev") {
+        transitive = false
+    }
+    compileOnly("com.github.GTNewHorizons:waila:1.20.3:dev") {
+        transitive = false
+    }
+    compileOnly("thaumcraft:Thaumcraft:1.7.10-4.2.3.5:dev") {
         transitive = false
     }
 
@@ -13,5 +19,6 @@ dependencies {
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.1.61:dev")
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.7.206:dev")
         runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.3.88-1.7.10:dev")
+        runtimeOnlyNonPublishable("com.github.GTNewHorizons:waila:1.20.3:dev")
     }
 }

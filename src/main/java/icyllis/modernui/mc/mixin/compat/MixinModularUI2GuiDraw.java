@@ -50,15 +50,26 @@ public abstract class MixinModularUI2GuiDraw {
         if (!TooltipRenderer.sTooltip) {
             return;
         }
+        boolean hasCustomBorder = false;
+        int customBorderStart = 0;
+        int customBorderEnd = 0;
         if (tooltip != null) {
             final int bg = 0xF0100010;
             final int borderStart = 0x505000FF;
             final int borderEnd = (borderStart & 0xFEFEFE) >> 1 | borderStart & 0xFF000000;
-            MinecraftForge.EVENT_BUS.post(new RichTooltipEvent.Color(
+            RichTooltipEvent.Color colorEvent = new RichTooltipEvent.Color(
                     stack, lines, x, y, TextRenderer.getFontRenderer(),
-                    bg, borderStart, borderEnd, tooltip));
+                    bg, borderStart, borderEnd, tooltip);
+            MinecraftForge.EVENT_BUS.post(colorEvent);
+            if (colorEvent.getBorderStart() != borderStart || colorEvent.getBorderEnd() != borderEnd) {
+                hasCustomBorder = true;
+                customBorderStart = colorEvent.getBorderStart();
+                customBorderEnd = colorEvent.getBorderEnd();
+            }
         }
-        TooltipRenderer.INSTANCE.drawExternalBackground(stack, lines, x, y, textWidth, textHeight);
+        TooltipRenderer.INSTANCE.drawExternalBackground(
+                stack, lines, x, y, textWidth, textHeight,
+                hasCustomBorder, customBorderStart, customBorderEnd);
         ci.cancel();
     }
 }

@@ -19,6 +19,7 @@
 package icyllis.modernui.mc.mixin;
 
 import icyllis.modernui.mc.client.BlurHandler;
+import icyllis.modernui.mc.client.GTNHLibIntegration;
 import icyllis.modernui.mc.client.TooltipRenderer;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
@@ -72,10 +73,35 @@ public abstract class MixinGuiScreen {
             at = @At("HEAD"), cancellable = true, remap = false)
     private void onDrawHoveringText(List textLines, int x, int y, FontRenderer font, CallbackInfo ci) {
         if (TooltipRenderer.sTooltip && textLines != null && !textLines.isEmpty() && font != null) {
+            ItemStack activeStack = TooltipRenderer.INSTANCE.getActiveStack();
+            List<String> lines = (List<String>) textLines;
+            int drawX = x;
+            int drawY = y;
+            FontRenderer drawFont = font;
+            boolean hasCustomBorder = false;
+            int borderStart = 0;
+            int borderEnd = 0;
+            GTNHLibIntegration.TooltipEventResult eventRes = GTNHLibIntegration.postTooltipEvent(
+                    activeStack, (GuiScreen) (Object) this, lines, x, y, font);
+            if (eventRes != null) {
+                if (eventRes.handledOrCanceled) {
+                    ci.cancel();
+                    return;
+                }
+                drawX = eventRes.x;
+                drawY = eventRes.y;
+                if (eventRes.font != null) {
+                    drawFont = eventRes.font;
+                }
+                hasCustomBorder = eventRes.hasCustomBorder;
+                borderStart = eventRes.borderStart;
+                borderEnd = eventRes.borderEnd;
+            }
             TooltipRenderer.INSTANCE.drawTooltip(
-                    TooltipRenderer.INSTANCE.getActiveStack(),
-                    (List<String>) textLines,
-                    x, y, width, height, -1, font);
+                    activeStack,
+                    lines,
+                    drawX, drawY, width, height, -1, drawFont,
+                    null, hasCustomBorder, borderStart, borderEnd);
             ci.cancel();
         }
     }
