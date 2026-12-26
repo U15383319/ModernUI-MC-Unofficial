@@ -16,9 +16,8 @@
  * License along with Modern UI. If not, see <https://www.gnu.org/licenses/>.
  */
 
-package icyllis.modernui.mc.mixin.compat;
+package icyllis.modernui.mc;
 
-import icyllis.modernui.mc.ModernUI;
 import net.minecraftforge.fml.relauncher.FMLLaunchHandler;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -30,6 +29,9 @@ import java.util.Set;
 /**
  * Guards optional late compatibility mixins by verifying client side and target class presence
  * before Mixin attempts to load them.
+ * <p>
+ * Lives outside {@code icyllis.modernui.mc.mixin.*} so SpongePowered Mixin does not reject
+ * loading the plugin class with {@code IllegalClassLoadError}.
  */
 public final class CompatMixinPlugin implements IMixinConfigPlugin {
 
