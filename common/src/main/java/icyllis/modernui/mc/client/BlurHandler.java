@@ -95,11 +95,11 @@ public enum BlurHandler {
 
         boolean blocked = false;
         if (hasScreen && sBlurEffect) {
-            Predicate<GuiScreen> filter = sShouldBlurScreen;
-            if (filter != null && !filter.test(nextScreen)) {
+            if (ModernUI.areShadersEnabled() || isOpaqueMapScreen(nextScreen)) {
                 blocked = true;
             }
-            if (!blocked && isOpaqueMapScreen(nextScreen)) {
+            Predicate<GuiScreen> filter = sShouldBlurScreen;
+            if (!blocked && filter != null && !filter.test(nextScreen)) {
                 blocked = true;
             }
             if (!blocked) {
@@ -121,7 +121,7 @@ public enum BlurHandler {
         if (hasScreen && !mHasScreen) {
             EntityRenderer gr = minecraft.entityRenderer;
             if (!blocked && sBlurEffect && !mBlurring && OpenGlHelper.shadersSupported &&
-                    !IrisApiIntegration.isShaderPackInUse() &&
+                    !ModernUI.areShadersEnabled() &&
                     gr.theShaderGroup == null && sBlurRadius >= 1) {
                 mBlurring = true;
                 if (sBackgroundDuration > 0 && sBlurWithBackground) {
@@ -174,6 +174,9 @@ public enum BlurHandler {
     }
 
     private void loadBlur() {
+        if (ModernUI.areShadersEnabled()) {
+            return;
+        }
         EntityRenderer gr = Minecraft.getMinecraft().entityRenderer;
         if (gr.theShaderGroup == null) {
             mBlurGroup = loadPostEffect(BLUR_POST_EFFECT);
@@ -190,7 +193,7 @@ public enum BlurHandler {
     }
 
     public boolean toggleRadialBlur() {
-        if (!OpenGlHelper.shadersSupported || IrisApiIntegration.isShaderPackInUse()) {
+        if (!OpenGlHelper.shadersSupported || ModernUI.areShadersEnabled()) {
             return false;
         }
         EntityRenderer gr = Minecraft.getMinecraft().entityRenderer;
@@ -307,13 +310,12 @@ public enum BlurHandler {
     }
 
     public void drawScreenBackground(@Nonnull GuiScreen screen, int x1, int y1, int x2, int y2) {
-        if (mBlurring && IrisApiIntegration.isShaderPackInUse()) {
+        if (mBlurring && ModernUI.areShadersEnabled()) {
             stopBlur();
-        }
-        if (mBlurring && mBlurGroup == null || mBlurGroup != null &&
+        } else if (mBlurring && mBlurGroup == null || mBlurGroup != null &&
                 Minecraft.getMinecraft().entityRenderer.theShaderGroup == null) {
             mBlurGroup = null;
-            if (OpenGlHelper.shadersSupported && !IrisApiIntegration.isShaderPackInUse()) {
+            if (OpenGlHelper.shadersSupported && !ModernUI.areShadersEnabled()) {
                 loadBlur();
                 updateRadius(mBlurRadius);
             }

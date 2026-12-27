@@ -76,16 +76,23 @@ public final class GlyphManager {
 
     private static final int ATLAS_SIZE = 1024;
     private static final int PADDING = 1;
+    // 4px transparent border around each emoji so 3-level mipmaps (0..2) never bleed between neighbors
+    private static final int EMOJI_PADDING = 4;
+    private static final int EMOJI_MAX_MIP_LEVEL = 2;
 
     private static final class Atlas {
 
         final int texture;
-        int cursorX = PADDING;
-        int cursorY = PADDING;
+        final int padding;
+        int cursorX;
+        int cursorY;
         int rowHeight;
 
-        Atlas(int texture) {
+        Atlas(int texture, int padding) {
             this.texture = texture;
+            this.padding = padding;
+            this.cursorX = padding;
+            this.cursorY = padding;
         }
     }
 
@@ -179,7 +186,7 @@ public final class GlyphManager {
         }
         buffer.flip();
 
-        Atlas atlas = allocate(mAtlases, width, height, false, true);
+        Atlas atlas = allocate(mAtlases, width, height, false, true, false, PADDING);
         int x = atlas.cursorX;
         int y = atlas.cursorY;
         atlas.cursorX += width + PADDING;
@@ -214,19 +221,24 @@ public final class GlyphManager {
     }
 
     @Nonnull
-    private static Atlas allocate(List<Atlas> atlases, int width, int height, boolean color, boolean linear) {
+    private static Atlas allocate(List<Atlas> atlases, int width, int height,
+                                  boolean color, boolean linear, boolean mipmap, int padding) {
         Atlas atlas = atlases.isEmpty() ? null : atlases.get(atlases.size() - 1);
         if (atlas != null) {
-            if (atlas.cursorX + width + PADDING > ATLAS_SIZE) {
-                atlas.cursorX = PADDING;
-                atlas.cursorY += atlas.rowHeight + PADDING;
+            if (atlas.cursorX + width + padding > ATLAS_SIZE) {
+                atlas.cursorX = padding;
+                int nextY = atlas.cursorY + atlas.rowHeight + padding;
+                if (mipmap) {
+                    nextY = (nextY + 3) & ~3;
+                }
+                atlas.cursorY = nextY;
                 atlas.rowHeight = 0;
             }
-            if (atlas.cursorY + height + PADDING <= ATLAS_SIZE) {
+            if (atlas.cursorY + height + padding <= ATLAS_SIZE) {
                 return atlas;
             }
         }
-        atlas = new Atlas(createTexture(color, linear));
+        atlas = new Atlas(createTexture(color, linear, mipmap), padding);
         atlases.add(atlas);
         ModernUI.LOGGER.debug(ModernUI.MARKER, "Created {} atlas #{}", color ? "color" : "glyph", atlases.size());
         return atlas;
@@ -252,7 +264,7 @@ public final class GlyphManager {
                     }
                     buffer.flip();
 
-                    Atlas atlas = allocate(mBitmapAtlases, data.width, data.height, true, false);
+                    Atlas atlas = allocate(mBitmapAtlases, data.width, data.height, true, false, false, PADDING);
                     int x = atlas.cursorX;
                     int y = atlas.cursorY;
                     atlas.cursorX += data.width + PADDING;
@@ -318,29 +330,20 @@ public final class GlyphManager {
         if (w != size) {
             image = scale(image, size);
         }
-        final int width = size + PADDING * 2;
-        final int height = size + PADDING * 2;
-        ByteBuffer buffer = GLAllocation.createDirectByteBuffer(width * height * 4);
+        // Align cell dimensions to a multiple of 4 so mip levels 0, 1, 2 align to exact texels
+        final int width = (size + EMOJI_PADDING * 2 + 3) & ~3;
+        final int height = width;
+        int[] level0 = new int[width * height];
         int[] row = new int[size];
-        for (int y = 0; y < height; y++) {
-            boolean inside = y >= PADDING && y < PADDING + size;
-            if (inside) {
-                image.getRGB(0, y - PADDING, size, 1, row, 0, size);
-            }
-            for (int x = 0; x < width; x++) {
-                int argb = 0;
-                if (inside && x >= PADDING && x < PADDING + size) {
-                    argb = row[x - PADDING];
-                }
-                buffer.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
-            }
+        for (int y = 0; y < size; y++) {
+            image.getRGB(0, y, size, 1, row, 0, size);
+            System.arraycopy(row, 0, level0, (y + EMOJI_PADDING) * width + EMOJI_PADDING, size);
         }
-        buffer.flip();
 
-        Atlas atlas = allocate(mColorAtlases, width, height, true, true);
+        Atlas atlas = allocate(mColorAtlases, width, height, true, true, true, EMOJI_PADDING);
         int x = atlas.cursorX;
         int y = atlas.cursorY;
-        atlas.cursorX += width + PADDING;
+        atlas.cursorX += width + EMOJI_PADDING;
         atlas.rowHeight = Math.max(atlas.rowHeight, height);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, atlas.texture);
@@ -348,13 +351,77 @@ public final class GlyphManager {
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height,
-                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+
+        uploadRgbaMip(0, x, y, width, height, level0);
+        int[] level1 = downsample2x2(level0, width, height);
+        int w1 = width >> 1;
+        int h1 = height >> 1;
+        uploadRgbaMip(1, x >> 1, y >> 1, w1, h1, level1);
+        int[] level2 = downsample2x2(level1, w1, h1);
+        uploadRgbaMip(2, x >> 2, y >> 2, w1 >> 1, h1 >> 1, level2);
 
         final float inv = 1.0f / ATLAS_SIZE;
+        final int tightPad = PADDING;
+        final int drawX = x + EMOJI_PADDING - tightPad;
+        final int drawY = y + EMOJI_PADDING - tightPad;
+        final int drawSize = size + tightPad * 2;
         return new GlyphInfo(atlas.texture,
-                offsetX - PADDING, offsetY - PADDING, width, height,
-                x * inv, y * inv, (x + width) * inv, (y + height) * inv);
+                offsetX - tightPad, offsetY - tightPad, drawSize, drawSize,
+                drawX * inv, drawY * inv, (drawX + drawSize) * inv, (drawY + drawSize) * inv);
+    }
+
+    private static void uploadRgbaMip(int level, int x, int y, int width, int height, int[] argb) {
+        ByteBuffer buffer = GLAllocation.createDirectByteBuffer(width * height * 4);
+        for (int pixel : argb) {
+            buffer.put((byte) (pixel >> 16))
+                    .put((byte) (pixel >> 8))
+                    .put((byte) pixel)
+                    .put((byte) (pixel >>> 24));
+        }
+        buffer.flip();
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, level, x, y, width, height,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+    }
+
+    /**
+     * Alpha-weighted 2x2 box filter to prevent dark fringes around transparent emoji edges.
+     */
+    @Nonnull
+    private static int[] downsample2x2(int[] src, int srcW, int srcH) {
+        int dstW = srcW >> 1;
+        int dstH = srcH >> 1;
+        int[] dst = new int[dstW * dstH];
+        for (int y = 0; y < dstH; y++) {
+            int sy = y << 1;
+            int row0 = sy * srcW;
+            int row1 = (sy + 1) * srcW;
+            int dstRow = y * dstW;
+            for (int x = 0; x < dstW; x++) {
+                int sx = x << 1;
+                int p0 = src[row0 + sx];
+                int p1 = src[row0 + sx + 1];
+                int p2 = src[row1 + sx];
+                int p3 = src[row1 + sx + 1];
+                int a0 = p0 >>> 24;
+                int a1 = p1 >>> 24;
+                int a2 = p2 >>> 24;
+                int a3 = p3 >>> 24;
+                int aSum = a0 + a1 + a2 + a3;
+                if (aSum == 0) {
+                    dst[dstRow + x] = 0;
+                } else {
+                    int r = (((p0 >> 16) & 0xFF) * a0 + ((p1 >> 16) & 0xFF) * a1
+                            + ((p2 >> 16) & 0xFF) * a2 + ((p3 >> 16) & 0xFF) * a3 + (aSum >> 1)) / aSum;
+                    int g = (((p0 >> 8) & 0xFF) * a0 + ((p1 >> 8) & 0xFF) * a1
+                            + ((p2 >> 8) & 0xFF) * a2 + ((p3 >> 8) & 0xFF) * a3 + (aSum >> 1)) / aSum;
+                    int b = ((p0 & 0xFF) * a0 + (p1 & 0xFF) * a1
+                            + (p2 & 0xFF) * a2 + (p3 & 0xFF) * a3 + (aSum >> 1)) / aSum;
+                    int a = (aSum + 2) >> 2;
+                    dst[dstRow + x] = (a << 24) | (r << 16) | (g << 8) | b;
+                }
+            }
+        }
+        return dst;
     }
 
     @Nonnull
@@ -369,15 +436,17 @@ public final class GlyphManager {
         return dst;
     }
 
-    private static int createTexture(boolean color, boolean linear) {
+    private static int createTexture(boolean color, boolean linear, boolean mipmap) {
         int texture = GL11.glGenTextures();
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        int filter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+        int minFilter = mipmap ? GL11.GL_LINEAR_MIPMAP_LINEAR : (linear ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+        int magFilter = linear ? GL11.GL_LINEAR : GL11.GL_NEAREST;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, minFilter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, magFilter);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        int maxLevel = mipmap ? EMOJI_MAX_MIP_LEVEL : 0;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel);
         ByteBuffer init = GLAllocation.createDirectByteBuffer(ATLAS_SIZE * ATLAS_SIZE * 4);
         if (!color) {
             for (int i = 0; i < ATLAS_SIZE * ATLAS_SIZE; i++) {
@@ -389,8 +458,13 @@ public final class GlyphManager {
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, ATLAS_SIZE, ATLAS_SIZE, 0,
-                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, init);
+        for (int level = 0; level <= maxLevel; level++) {
+            int dim = ATLAS_SIZE >> level;
+            init.position(0);
+            init.limit(dim * dim * 4);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA8, dim, dim, 0,
+                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, init);
+        }
         return texture;
     }
 
@@ -414,5 +488,11 @@ public final class GlyphManager {
         mGlyphs.clear();
         mEmojis.clear();
         mBitmaps.clear();
+        if (mGraphics != null) {
+            mGraphics.dispose();
+            mGraphics = null;
+        }
+        mImage = null;
+        mUploadBuffer = null;
     }
 }

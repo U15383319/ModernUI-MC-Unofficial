@@ -22,17 +22,20 @@ import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.ScrollController;
 import net.minecraft.client.gui.GuiSlot;
 import net.minecraft.util.MathHelper;
-import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Smooth scrolling for vanilla 1.7.10 selection lists.
+ * Uses {@code @ModifyVariable} on the stored wheel delta after {@code Mouse.next()} instead of
+ * {@code @Redirect} on {@code Mouse.getEventDWheel()}, avoiding hard Mixin conflicts with other
+ * smooth-scrolling mods.
  */
 @Mixin(GuiSlot.class)
 public abstract class MixinGuiSlot implements ScrollController.IListener {
@@ -49,10 +52,15 @@ public abstract class MixinGuiSlot implements ScrollController.IListener {
     @Unique
     private float modernUI$lastApplied;
 
-    @Redirect(method = "drawScreen",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I", remap = false))
-    private int onGetEventDWheel() {
-        int wheel = Mouse.getEventDWheel();
+    @ModifyVariable(
+            method = "drawScreen",
+            at = @At(value = "STORE", ordinal = 0),
+            slice = @Slice(
+                    from = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;next()Z", remap = false)
+            ),
+            index = 11
+    )
+    private int onStoreScrollWheel(int wheel) {
         if (wheel != 0 && ClientEventHandler.sSmoothScrolling) {
             ScrollController controller = modernUI$scrollController;
             if (controller == null) {

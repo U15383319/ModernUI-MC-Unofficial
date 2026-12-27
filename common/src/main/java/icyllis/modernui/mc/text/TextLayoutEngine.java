@@ -174,6 +174,19 @@ public final class TextLayoutEngine {
             backend.onRenderTick();
             return;
         }
+        if (!sEnabled) {
+            // Defer GlyphManager & FontCollection initialization while disabled, and release
+            // GPU atlases if the user toggled the Modern Text Engine off at runtime.
+            if (mResLevel != 0 || mGlyphManager.getAtlasCount() > 0) {
+                mGlyphManager.clear();
+                mStrikes.clear();
+                mObfuscatedGlyphs.clear();
+                mDefaultStrike = null;
+                mResLevel = 0;
+                mCacheDirty = true;
+            }
+            return;
+        }
         int level = computeResLevel();
         if (mFontsDirty || mCacheDirty || level != mResLevel) {
             reload(level, true);
@@ -1085,6 +1098,10 @@ public final class TextLayoutEngine {
             return k;
         }
         int breakIndex = findLineBreak(str, k);
+        if (breakIndex >= len) {
+            // Only trailing whitespace remains; keep it on this line instead of emitting an empty line
+            return len;
+        }
         if (breakIndex > 0) {
             return str.charAt(breakIndex - 1) == ' ' ? breakIndex - 1 : breakIndex;
         }
@@ -1095,6 +1112,54 @@ public final class TextLayoutEngine {
             k = Character.charCount(str.codePointAt(0));
         }
         return k;
+    }
+
+    /**
+     * Returns whether {@code c} is a line-end space character that can be stripped from wrapped
+     * line endings (matching upstream ModernUI {@code LineBreaker.isLineEndSpace}).
+     */
+    public static boolean isLineEndSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\u1680'
+                || (c >= '\u2000' && c <= '\u2006')
+                || (c >= '\u2008' && c <= '\u200A')
+                || c == '\u205F' || c == '\u3000';
+    }
+
+    /**
+     * Strips trailing line-end spaces from wrapped lines while preserving intentional empty lines.
+     */
+    @Nonnull
+    public static List<String> stripWrappedLineEndSpaces(@Nonnull List<String> lines) {
+        final int n = lines.size();
+        if (n <= 1) {
+            return lines;
+        }
+        ArrayList<String> out = null;
+        for (int i = 0; i < n; i++) {
+            String line = lines.get(i);
+            if (line == null || line.isEmpty()) {
+                if (out != null) {
+                    out.add(line);
+                }
+                continue;
+            }
+            int end = line.length();
+            while (end > 0 && isLineEndSpace(line.charAt(end - 1))) {
+                end--;
+            }
+            if (end != line.length()) {
+                if (out == null) {
+                    out = new ArrayList<>(n);
+                    for (int j = 0; j < i; j++) {
+                        out.add(lines.get(j));
+                    }
+                }
+                out.add(line.substring(0, end));
+            } else if (out != null) {
+                out.add(line);
+            }
+        }
+        return out != null ? out : lines;
     }
 
     public synchronized int findLineBreak(@Nonnull String text, int limit) {

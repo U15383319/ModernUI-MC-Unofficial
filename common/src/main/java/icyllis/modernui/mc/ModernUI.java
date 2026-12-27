@@ -75,7 +75,7 @@ public final class ModernUI {
 
     @SideOnly(Side.CLIENT)
     public static boolean areShadersEnabled() {
-        if (OptiFineIntegration.isOptiFineLoaded() && OptiFineIntegration.isShaderPackLoaded()) {
+        if (OptiFineIntegration.isShaderPackLoaded()) {
             return true;
         }
         if (IrisApiIntegration.isIrisApiLoaded()) {

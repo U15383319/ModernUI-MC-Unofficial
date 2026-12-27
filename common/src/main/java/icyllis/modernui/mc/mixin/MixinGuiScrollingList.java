@@ -21,18 +21,21 @@ package icyllis.modernui.mc.mixin;
 import cpw.mods.fml.client.GuiScrollingList;
 import icyllis.modernui.mc.client.ClientEventHandler;
 import icyllis.modernui.mc.client.ScrollController;
-import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Smooth scrolling for Forge 1.7.10 scrolling lists (e.g. mod list).
+ * Uses {@code @ModifyVariable} on the stored wheel delta after {@code Mouse.next()} instead of
+ * {@code @Redirect} on {@code Mouse.getEventDWheel()}, avoiding hard Mixin conflicts with other
+ * smooth-scrolling mods.
  */
 @Mixin(value = GuiScrollingList.class, remap = false)
 public abstract class MixinGuiScrollingList implements ScrollController.IListener {
@@ -66,10 +69,15 @@ public abstract class MixinGuiScrollingList implements ScrollController.IListene
         return Math.max(0, getContentHeight() - (bottom - top - 4));
     }
 
-    @Redirect(method = "drawScreen",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getEventDWheel()I"))
-    private int onGetEventDWheel() {
-        int wheel = Mouse.getEventDWheel();
+    @ModifyVariable(
+            method = "drawScreen",
+            at = @At(value = "STORE", ordinal = 0),
+            slice = @Slice(
+                    from = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;next()Z")
+            ),
+            index = 13
+    )
+    private int onStoreScrollWheel(int wheel) {
         if (wheel != 0 && ClientEventHandler.sSmoothScrolling) {
             ScrollController controller = modernUI$scrollController;
             if (controller == null) {
